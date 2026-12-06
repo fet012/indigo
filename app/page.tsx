@@ -9,7 +9,7 @@ export default function BookingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successRef, setSuccessRef] = useState("");
   const [error, setError] = useState("");
-
+const [manageToken, setManageToken] = useState("");
   // Booking State
   const [partySize, setPartySize] = useState(2);
   const [date, setDate] = useState("");
@@ -46,6 +46,7 @@ export default function BookingPage() {
     if (!agreed) return;
     setIsSubmitting(true);
     setError("");
+    
 
     try {
       const res = await fetch("/api/bookings", {
@@ -69,6 +70,7 @@ export default function BookingPage() {
 
       // Success!
       setSuccessRef(data.reference);
+      setManageToken(data.manageToken);
       setStep(4);
     } catch (err) {
       setError("Network error. Please try again.");
