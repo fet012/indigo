@@ -9,8 +9,10 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
     "ics": "^3.12.1",
+    "jose": "^6.3.0",
     "mongoose": "^9.13.2",
     "next": "14.1.0",
     "react": "^18",

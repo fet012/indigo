@@ -1,3 +1,4 @@
+// lib/tokens.ts
 import crypto from "crypto";
 
 export function generateManageToken(): string {
