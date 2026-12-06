@@ -1,0 +1,41 @@
+// models/Guest.ts
+import mongoose, { Schema, Document } from "mongoose";
+
+export interface IGuest extends Document {
+  email: string; // Lowercase, unique
+  title?: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  birthday?: { day: number; month: number };
+  visitCount: number;
+  noShowCount: number;
+  vip: boolean;
+  notes?: string;
+  lastDietary?: string;
+  lastOccasion?: string;
+  firstBookingAt?: Date;
+  lastBookingAt?: Date;
+}
+
+const GuestSchema = new Schema<IGuest>(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true },
+    title: String,
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
+    phone: { type: String, required: true },
+    birthday: { day: Number, month: Number },
+    visitCount: { type: Number, default: 0 },
+    noShowCount: { type: Number, default: 0 },
+    vip: { type: Boolean, default: false },
+    notes: String,
+    lastDietary: String,
+    lastOccasion: String,
+    firstBookingAt: Date,
+    lastBookingAt: Date,
+  },
+  { timestamps: true }
+);
+
+export default mongoose.models.Guest || mongoose.model<IGuest>("Guest", GuestSchema);
