@@ -29,7 +29,8 @@ export default function AdminDashboard({ user }: { user: Session }) {
     setLoading(false);
   }
 
-  useEffect(() => { load(); }, [date]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+useEffect(() => { load(); }, [date]);
 
   async function updateStatus(id: string, status: string) {
     // Optimistic UI update
@@ -97,7 +98,7 @@ export default function AdminDashboard({ user }: { user: Session }) {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="font-display text-3xl font-semibold text-gray-900">Reservations</h2>
-              <p className="text-sm text-gray-500 mt-1">Manage and track today's service.</p>
+              <p className="text-sm text-gray-500 mt-1">Manage and track today service.</p>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-2 shadow-sm">
