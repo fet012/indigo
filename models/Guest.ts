@@ -1,13 +1,12 @@
-// models/Guest.ts
 import mongoose, { Schema, Document } from "mongoose";
 
 export interface IGuest extends Document {
-  email: string; // Lowercase, unique
-  title?: string;
+  email: string;
+  title?: string; // 👈 Added
   firstName: string;
   lastName: string;
   phone: string;
-  birthday?: { day: number; month: number };
+  birthday?: { day: number; month: number }; // 👈 Added
   visitCount: number;
   noShowCount: number;
   vip: boolean;
@@ -21,11 +20,11 @@ export interface IGuest extends Document {
 const GuestSchema = new Schema<IGuest>(
   {
     email: { type: String, required: true, unique: true, lowercase: true },
-    title: String,
+    title: String, // 👈 Added
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
     phone: { type: String, required: true },
-    birthday: { day: Number, month: Number },
+    birthday: { day: Number, month: Number }, // 👈 Added
     visitCount: { type: Number, default: 0 },
     noShowCount: { type: Number, default: 0 },
     vip: { type: Boolean, default: false },

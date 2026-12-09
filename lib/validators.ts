@@ -9,6 +9,10 @@ export const guestDetailsSchema = z.object({
   phone: z.string().min(10, "Please enter a valid phone number"),
   occasion: z.string().optional(),
   occasionOther: z.string().optional(),
+  birthday: z.object({
+    month: z.number().min(1).max(12),
+    day: z.number().min(1).max(31)
+  }).optional(),
   dietary: z.array(z.string()).optional(),
   specialRequests: z.string().max(500, "Special requests cannot exceed 500 characters").optional(),
 });

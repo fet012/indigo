@@ -1,15 +1,14 @@
-// models/Booking.ts
 import mongoose, { Schema, Document } from "mongoose";
 
 export interface IBooking extends Document {
-  reference: string; // e.g., IND-7K4M2Q
+  reference: string;
   guestId: mongoose.Types.ObjectId;
   status: "confirmed" | "seated" | "completed" | "cancelled" | "no_show";
   partySize: number;
   poolSize: 2 | 4 | 6;
-  date: string; // YYYY-MM-DD
-  time: string; // HH:mm
-  occasion?: string;
+  date: string;
+  time: string;
+  occasion?: string; // 👈 Added
   dietary?: string[];
   specialRequests?: string;
   manageTokenHash: string;
@@ -27,7 +26,7 @@ const BookingSchema = new Schema<IBooking>(
     poolSize: { type: Number, required: true, enum: [2, 4, 6] },
     date: { type: String, required: true },
     time: { type: String, required: true },
-    occasion: String,
+    occasion: String, // 👈 Added
     dietary: [String],
     specialRequests: String,
     manageTokenHash: { type: String, required: true },
@@ -42,9 +41,5 @@ const BookingSchema = new Schema<IBooking>(
   },
   { timestamps: true }
 );
-
-BookingSchema.index({ date: 1, time: 1 });
-BookingSchema.index({ guestId: 1 });
-BookingSchema.index({ status: 1 });
 
 export default mongoose.models.Booking || mongoose.model<IBooking>("Booking", BookingSchema);
