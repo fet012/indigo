@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { checkAvailability } from "@/lib/availability";
-import { venueConfig } from "@/lib/venue.config";
 
 export async function GET(req: Request) {
   try {
@@ -16,12 +15,13 @@ export async function GET(req: Request) {
 
     const partySize = parseInt(partyStr);
     
-    // Generate all possible time slots for this day (e.g., 16:00 to 21:30)
+    // Generate all possible time slots for this day (9:00 AM to 7:00 PM)
     const slots = [];
-    let currentHour = 16; // 4:00 PM
+    let currentHour = 9; // 9:00 AM
     let currentMin = 0;
     
-    while (currentHour < 21 || (currentHour === 21 && currentMin <= 30)) {
+    // Last seating is 7:00 PM (19:00) because the duration is 2 hours and closing is 9:00 PM
+    while (currentHour < 19 || (currentHour === 19 && currentMin === 0)) {
       const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
       
       // Check if this specific slot is available
