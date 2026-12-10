@@ -16,6 +16,7 @@ const config: Config = {
         champagne: { 300: "#DAD1C7" },
         ink: "#010101",
         cream: "#F6F2EC",
+        porcelain: "#FBF9F6", // booking card surface over photography
         surface: "#FFFFFF",
         line: "#E6DFD6",
         muted: "#5E5668",
@@ -27,6 +28,15 @@ const config: Config = {
       },
       borderRadius: { card: "20px", input: "12px" },
       boxShadow: { soft: "0 12px 40px rgba(45,1,79,0.10)" },
+      keyframes: {
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+      },
+      animation: {
+        "fade-up": "fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both",
+      },
       backgroundImage: {
         "signature-gradient": "linear-gradient(135deg, #2D014F 0%, #4C01A0 100%)",
       },

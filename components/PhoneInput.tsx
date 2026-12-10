@@ -1,7 +1,7 @@
 "use client";
 // Country-code dropdown (flag + dial code, Nigeria by default) joined to a phone input.
-// Uses a native <select> under a styled label: on phones that opens the OS picker,
-// which is the most usable list for ~240 countries.
+// A native <select> sits invisibly over the styled flag/code button: on phones it opens
+// the OS picker, which is the most usable list for ~240 countries.
 import { useMemo } from "react";
 import { countryOptions, dialCode, flagEmoji, isSupportedCountry } from "@/lib/phone";
 
@@ -12,23 +12,25 @@ type Props = {
   onPhoneChange: (value: string) => void;
   invalid?: boolean;
   id?: string;
+  describedBy?: string;
 };
 
-export default function PhoneInput({ country, phone, onCountryChange, onPhoneChange, invalid, id }: Props) {
+export default function PhoneInput({ country, phone, onCountryChange, onPhoneChange, invalid, id, describedBy }: Props) {
   const options = useMemo(() => countryOptions(), []);
   const dial = isSupportedCountry(country) ? dialCode(country) : "";
+  const border = invalid ? "border-red-600" : "border-line";
 
   return (
-    <div className="flex">
-      <div className="relative shrink-0 rounded-l-input focus-within:ring-2 focus-within:ring-indigo-500">
+    <div className="flex gap-2">
+      <div className="relative shrink-0 rounded-input focus-within:ring-2 focus-within:ring-indigo-500/20">
         <div
           aria-hidden
-          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-l-input border border-r-0 bg-gray-50 pl-3 pr-2 text-sm font-medium text-ink ${invalid ? "border-red-400" : "border-line"}`}
+          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-input border bg-cream pl-3 pr-2.5 text-base text-ink ${border}`}
         >
-          <span className="text-xl leading-none">{flagEmoji(country)}</span>
-          <span>{dial}</span>
-          <svg className="h-4 w-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+          <span className="text-lg leading-none">{flagEmoji(country)}</span>
+          <span className="tabular-nums">{dial}</span>
+          <svg className="h-4 w-4 text-muted" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
         </div>
         <select
@@ -53,7 +55,8 @@ export default function PhoneInput({ country, phone, onCountryChange, onPhoneCha
         value={phone}
         onChange={(e) => onPhoneChange(e.target.value)}
         aria-invalid={invalid || undefined}
-        className={`min-h-[52px] w-full min-w-0 rounded-r-input border bg-white p-3 outline-none focus:ring-2 focus:ring-indigo-500 ${invalid ? "border-red-400" : "border-line"}`}
+        aria-describedby={describedBy}
+        className={`block min-h-[52px] w-full min-w-0 rounded-input border bg-cream px-4 text-base text-ink placeholder:text-muted outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${border}`}
       />
     </div>
   );

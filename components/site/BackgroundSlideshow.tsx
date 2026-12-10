@@ -1,0 +1,73 @@
+"use client";
+// Full-bleed venue photos that crossfade every few seconds behind the page.
+// Stops for prefers-reduced-motion, when the tab is hidden, when `paused` is set
+// (e.g. gallery open), and has a visible pause control (WCAG 2.2.2).
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import type { VenuePhoto } from "@/lib/gallery";
+
+type Props = { photos: VenuePhoto[]; intervalMs?: number; paused?: boolean };
+
+export default function BackgroundSlideshow({ photos, intervalMs = 3000, paused = false }: Props) {
+  const [index, setIndex] = useState(0);
+  const [userPaused, setUserPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    const onVis = () => setHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      mq.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  const running = !paused && !userPaused && !reducedMotion && !hidden && photos.length > 1;
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % photos.length), intervalMs);
+    return () => clearInterval(t);
+  }, [running, intervalMs, photos.length]);
+
+  return (
+    <>
+      <div className="fixed inset-0 -z-10 bg-ink" aria-hidden>
+        {photos.map((p, i) => (
+          <Image
+            key={p.src}
+            src={p.src}
+            alt=""
+            fill
+            sizes="100vw"
+            quality={70}
+            priority={i === 0}
+            className={`object-cover transition-opacity duration-[1200ms] ease-in-out ${i === index ? "opacity-100" : "opacity-0"}`}
+          />
+        ))}
+        {/* Scrim: keeps header text and the step indicator legible on any photo */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/45 to-black/70" />
+      </div>
+
+      {!reducedMotion && photos.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setUserPaused((p) => !p)}
+          aria-label={userPaused ? "Play background photos" : "Pause background photos"}
+          className="fixed bottom-4 left-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/60"
+        >
+          {userPaused ? (
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.14v13.72a1 1 0 001.52.85l10.6-6.86a1 1 0 000-1.7L9.52 4.29A1 1 0 008 5.14z" /></svg>
+          ) : (
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          )}
+        </button>
+      )}
+    </>
+  );
+}
