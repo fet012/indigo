@@ -2,6 +2,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Session } from "@/lib/auth";
+import WalkInsPanel from "@/components/admin/WalkInsPanel";
+
+type View = "reservations" | "walkins";
 
 type Booking = {
   _id: string;
@@ -20,6 +23,11 @@ export default function AdminDashboard({ user }: { user: Session }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [view, setView] = useState<View>("reservations");
+
+  const navItem = (key: View) =>
+    `flex items-center gap-3 px-4 py-3 rounded-lg font-medium text-sm w-full transition ${view === key ? "bg-indigo-50 text-[#4C01A0]" : "text-gray-600 hover:bg-gray-50"}`;
+  const selectView = (key: View) => { setView(key); setIsSidebarOpen(false); };
 
   async function load() {
     setLoading(true);
@@ -68,10 +76,14 @@ useEffect(() => { load(); }, [date]);
           <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">Service Desk</p>
         </div>
         <nav className="p-4 space-y-2 mt-16 md:mt-0">
-          <a href="#" className="flex items-center gap-3 px-4 py-3 bg-indigo-50 text-[#4C01A0] rounded-lg font-medium text-sm">
+          <button onClick={() => selectView("reservations")} className={navItem("reservations")}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
             Reservations
-          </a>
+          </button>
+          <button onClick={() => selectView("walkins")} className={navItem("walkins")}>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            Walk-ins
+          </button>
         </nav>
         <div className="absolute bottom-0 w-full p-4 border-t border-gray-200">
           <div className="px-4 py-2 mb-2">
@@ -93,7 +105,8 @@ useEffect(() => { load(); }, [date]);
       {/* MAIN CONTENT */}
       <main className="flex-1 md:ml-64 w-full pt-16 md:pt-0">
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
-          
+          {view === "walkins" ? <WalkInsPanel /> : (<>
+
           {/* HEADER SECTION */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
@@ -191,7 +204,7 @@ useEffect(() => { load(); }, [date]);
               </table>
             </div>
           </div>
-
+          </>)}
         </div>
       </main>
     </div>

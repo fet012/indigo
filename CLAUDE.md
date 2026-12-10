@@ -1,0 +1,37 @@
+# Indigo Reservations — Project Context
+
+## Stack
+- Next.js 14 (App Router, TypeScript)
+- MongoDB + Mongoose (Atlas)
+- Tailwind CSS
+- Resend (email)
+- Deployed on Vercel (with future cPanel migration)
+
+## Existing Structure
+- `app/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
+- `app/api/bookings/route.ts` — POST creates a reservation, uses MongoDB transactions.
+- `app/api/availability/route.ts` — GET returns available 30-min slots.
+- `models/Booking.ts`, `models/Guest.ts`, `models/SlotUsage.ts`
+- `lib/venue.config.ts` — hours, table capacity, rules.
+
+## Scope: Indigo only
+- This codebase serves **Indigo by Fortys** only (indigobyfortys.com).
+- **Crobar by Fortys** (crobarlagos.com, walk-ins only, completely different design) will be a
+  **separate codebase with its own database**. Do not add multi-brand logic here.
+- Staff accounts are per-brand; Indigo staff never see Crobar data and vice versa.
+
+## Feature: Walk-in Capture (built)
+- URL: `/welcome?venue=indigo` (QR code destination). Form: `components/WalkInForm.tsx`.
+- Fields: First Name, Last Name, Phone (required, country dropdown defaulting to Nigeria),
+  **Email (required)**, Consent checkbox (required, links to `/privacy`).
+- **Do NOT touch Booking or SlotUsage collections.** Walk-ins are separate (`models/WalkIn.ts`).
+- One `WalkIn` document per visit; repeat customers = multiple docs with the same email.
+- Each walk-in is linked to the shared `Guest` record by email (`firstWalkInAt`/`lastWalkInAt`).
+- Phones are stored in E.164 via `lib/phone.ts` (shared by client and server).
+- Duplicate guard: same phone + venue within 10 minutes → treated as success, not saved.
+- Basic IP rate limit (MongoDB-backed, `lib/rateLimit.ts`): 30 per 10 min per IP (venue Wi-Fi is shared).
+- Consent is explicit (no default); store `consentAt` + `privacyVersion` (`lib/privacy.ts`).
+  Bump `PRIVACY_POLICY_VERSION` whenever `/privacy` text changes.
+- Staff view: "Walk-ins" tab in `components/admin/WalkInsPanel.tsx`, data from
+  `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=csv`).
+- Reuse existing styling from `app/page.tsx` (Tailwind + indigo tokens).

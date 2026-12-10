@@ -15,6 +15,8 @@ export interface IGuest extends Document {
   lastOccasion?: string;
   firstBookingAt?: Date;
   lastBookingAt?: Date;
+  firstWalkInAt?: Date; // set by /api/walkins; visit counts come from the WalkIn collection
+  lastWalkInAt?: Date;
 }
 
 const GuestSchema = new Schema<IGuest>(
@@ -33,6 +35,8 @@ const GuestSchema = new Schema<IGuest>(
     lastOccasion: String,
     firstBookingAt: Date,
     lastBookingAt: Date,
+    firstWalkInAt: Date,
+    lastWalkInAt: Date,
   },
   { timestamps: true }
 );

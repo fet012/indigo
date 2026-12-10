@@ -17,6 +17,20 @@ export const guestDetailsSchema = z.object({
   specialRequests: z.string().max(500, "Special requests cannot exceed 500 characters").optional(),
 });
 
+// Walk-in capture. Phone format is checked separately with lib/phone.ts (normalizePhone),
+// which needs the selected country to interpret local numbers like "0906 608 0011".
+export const walkInSchema = z.object({
+  venue: z.enum(["indigo"]).default("indigo"),
+  firstName: z.string().trim().min(1, "First name is required").max(60),
+  lastName: z.string().trim().min(1, "Last name is required").max(60),
+  email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(254),
+  phoneCountry: z.string().length(2, "Please select a country code"),
+  phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
+  consent: z.literal(true, { message: "Please accept the privacy policy to continue" }),
+});
+
+export type WalkInInput = z.infer<typeof walkInSchema>;
+
 export const createBookingSchema = z.object({
   partySize: z.number().min(1).max(6),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),

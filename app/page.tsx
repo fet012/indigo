@@ -168,7 +168,7 @@ export default function BookingPage() {
     <main className="min-h-screen bg-cream flex flex-col">
       <header className="bg-white border-b border-line py-4 px-6 flex items-center justify-between sticky top-0 z-50">
         <div className="w-32 relative h-12">
-          <Image src="/logo.png" alt="Indigo by Fortys" fill className="object-contain object-left" />
+          <Image src="/logo.jpg" alt="Indigo by Fortys" fill className="object-contain object-left" />
         </div>
         <div className="flex items-center gap-2 md:gap-4 text-sm font-medium text-muted">
           {[1, 2, 3].map((num) => (

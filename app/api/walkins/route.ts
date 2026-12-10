@@ -1,0 +1,120 @@
+// app/api/walkins/route.ts
+// Public endpoint for the /welcome QR form. Never touches Booking or SlotUsage.
+import { NextResponse } from "next/server";
+import dbConnect from "@/lib/db";
+import WalkIn from "@/models/WalkIn";
+import Guest from "@/models/Guest";
+import { walkInSchema } from "@/lib/validators";
+import { normalizePhone } from "@/lib/phone";
+import { getClientIp, isRateLimited } from "@/lib/rateLimit";
+import { PRIVACY_POLICY_VERSION } from "@/lib/privacy";
+
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+// Generous on purpose: guests on the venue Wi-Fi share one public IP.
+const RATE_LIMIT = { max: 30, windowSeconds: 10 * 60 };
+
+export async function POST(req: Request) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ code: "BAD_REQUEST", message: "Invalid request." }, { status: 400 });
+  }
+
+  const parsed = walkInSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message },
+      { status: 400 }
+    );
+  }
+  const data = parsed.data;
+
+  const phone = normalizePhone(data.phoneCountry, data.phone);
+  if (!phone) {
+    return NextResponse.json(
+      { code: "VALIDATION_ERROR", message: "Please enter a valid phone number." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await dbConnect();
+
+    if (await isRateLimited(`walkin:${getClientIp(req)}`, RATE_LIMIT.max, RATE_LIMIT.windowSeconds)) {
+      return NextResponse.json(
+        { code: "RATE_LIMITED", message: "Too many check-ins from this network. Please try again shortly." },
+        { status: 429 }
+      );
+    }
+
+    // Same phone + venue in the last 10 minutes = a resubmission, not a new visit.
+    // Respond as success so the guest just sees the thank-you screen again.
+    const recent = await WalkIn.exists({
+      venue: data.venue,
+      phone,
+      createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+    });
+    if (recent) {
+      return NextResponse.json({ success: true, duplicate: true });
+    }
+
+    const now = new Date();
+    const guest = await upsertGuest(data.email, {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone,
+      now,
+    });
+
+    await WalkIn.create({
+      venue: data.venue,
+      source: "walk-in",
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone,
+      phoneCountry: data.phoneCountry.toUpperCase(),
+      email: data.email,
+      consent: true,
+      consentAt: now,
+      privacyVersion: PRIVACY_POLICY_VERSION,
+      guestId: guest?._id,
+    });
+
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (err) {
+    console.error("Walk-in capture failed:", err);
+    return NextResponse.json(
+      { code: "SERVER_ERROR", message: "Something went wrong. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Link the walk-in to the shared Guest record (same collection reservations use),
+ * matched by email. Existing guests keep their name/phone from earlier bookings;
+ * new guests are created from the walk-in details.
+ */
+async function upsertGuest(
+  email: string,
+  info: { firstName: string; lastName: string; phone: string; now: Date }
+) {
+  const run = () =>
+    Guest.findOneAndUpdate(
+      { email },
+      {
+        $set: { lastWalkInAt: info.now },
+        $min: { firstWalkInAt: info.now }, // sets it if missing, never moves it later
+        $setOnInsert: { firstName: info.firstName, lastName: info.lastName, phone: info.phone },
+      },
+      { upsert: true, new: true }
+    );
+  try {
+    return await run();
+  } catch (err: any) {
+    // Concurrent upserts on the unique email index: the second attempt finds the doc.
+    if (err?.code !== 11000) throw err;
+    return await run();
+  }
+}
