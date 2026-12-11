@@ -12,6 +12,7 @@ type WalkInRow = {
   visits: number;
   hasBooked: boolean;
   customerType: "new" | "returning";
+  reward: "none" | "unclaimed" | "redeemed";
 };
 
 type Stats = { total: number; uniqueGuests: number; newGuests: number; returningGuests: number };
@@ -50,6 +51,25 @@ export default function WalkInsPanel() {
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [redeeming, setRedeeming] = useState<string | null>(null);
+
+  // One reward per guest: on success, mark every row for that email as redeemed.
+  async function redeem(w: WalkInRow) {
+    if (!confirm(`Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}? This can only be done once.`)) return;
+    setRedeeming(w._id);
+    try {
+      const res = await fetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok || res.status === 409) {
+        setRows((rs) => rs.map((r) => (r.email === w.email ? { ...r, reward: "redeemed" } : r)));
+      }
+      if (!res.ok) alert(data.message || "Couldn't redeem the reward. Please try again.");
+    } catch {
+      alert("Network error. Please try again.");
+    } finally {
+      setRedeeming(null);
+    }
+  }
 
   // Debounce the search box.
   useEffect(() => {
@@ -144,15 +164,16 @@ export default function WalkInsPanel() {
                 <th className="p-4 font-semibold">Guest</th>
                 <th className="p-4 font-semibold hidden md:table-cell">Contact</th>
                 <th className="p-4 font-semibold">Visits</th>
+                <th className="p-4 font-semibold">Reward</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 text-sm">
               {loading ? (
-                <tr><td colSpan={4} className="p-8 text-center text-gray-500">Loading walk-ins...</td></tr>
+                <tr><td colSpan={5} className="p-8 text-center text-gray-500">Loading walk-ins...</td></tr>
               ) : error ? (
-                <tr><td colSpan={4} className="p-8 text-center text-red-600">{error}</td></tr>
+                <tr><td colSpan={5} className="p-8 text-center text-red-600">{error}</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={4} className="p-8 text-center text-gray-500">No walk-ins match these filters.</td></tr>
+                <tr><td colSpan={5} className="p-8 text-center text-gray-500">No walk-ins match these filters.</td></tr>
               ) : (
                 rows.map((w) => (
                   <tr key={w._id} className="hover:bg-gray-50 transition">
@@ -175,6 +196,21 @@ export default function WalkInsPanel() {
                       <p className="text-[11px] text-gray-500 mt-1">
                         {w.visits} {w.visits === 1 ? "visit" : "visits"}{w.hasBooked ? " · has reserved" : ""}
                       </p>
+                    </td>
+                    <td className="p-4 whitespace-nowrap">
+                      {w.reward === "unclaimed" ? (
+                        <button
+                          onClick={() => redeem(w)}
+                          disabled={redeeming === w._id}
+                          className="bg-[#4C01A0] text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-[#3A0180] transition disabled:opacity-60"
+                        >
+                          {redeeming === w._id ? "Redeeming…" : "Redeem Reward"}
+                        </button>
+                      ) : w.reward === "redeemed" ? (
+                        <span className="text-xs text-gray-500">Appetizer redeemed</span>
+                      ) : (
+                        <span className="text-xs text-gray-300">—</span>
+                      )}
                     </td>
                   </tr>
                 ))

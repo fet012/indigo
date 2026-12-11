@@ -41,7 +41,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
-  const [doneName, setDoneName] = useState<string | null>(null);
+  const [done, setDone] = useState<{ firstName: string; lastName: string; newGuest: boolean; at: Date } | null>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
 
   const errors = validate(fields);
@@ -77,7 +77,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         setServerError(data.message || "Something went wrong. Please try again.");
         return;
       }
-      setDoneName(fields.firstName.trim());
+      setDone({ firstName: fields.firstName.trim(), lastName: fields.lastName.trim(), newGuest: !!data.newGuest, at: new Date() });
       requestAnimationFrame(() => doneRef.current?.focus());
     } catch {
       setServerError("Network error. Check your connection and try again.");
@@ -90,20 +90,33 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
     setFields(EMPTY);
     setShowErrors(false);
     setServerError("");
-    setDoneName(null);
+    setDone(null);
   }
 
   // ---------- SUCCESS ----------
-  if (doneName !== null) {
+  if (done) {
     return (
       <section className={`${card} text-center`} aria-labelledby="done-heading">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-500">
-          <svg className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-        </div>
-        <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={`${h1} mt-6`}>
-          Thank you for visiting{doneName ? `, ${doneName}` : ""}!
-        </h1>
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">Enjoy your evening above Lagos. We&apos;re glad you&apos;re here.</p>
+        {done.newGuest ? (
+          <>
+            <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={h1}>Thank you for visiting!</h1>
+            <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
+              You&apos;ve unlocked a complimentary appetizer on your next visit. Show this screen to your host.
+            </p>
+            <ClaimTicket name={`${done.firstName} ${done.lastName}`} issuedAt={done.at} />
+            <p className="mt-4 text-sm text-muted">Tip: take a screenshot so you have it next time.</p>
+          </>
+        ) : (
+          <>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-500">
+              <svg className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+            </div>
+            <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={`${h1} mt-6`}>
+              Welcome back{done.firstName ? `, ${done.firstName}` : ""}!
+            </h1>
+            <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">We&apos;re glad to see you again.</p>
+          </>
+        )}
         <div className="mt-8 flex flex-col gap-2">
           <Link href="/reservations" className={btnPrimary}>Reserve your next visit</Link>
           <button type="button" onClick={reset} className={`${btnText} justify-center`}>Check in another guest</button>
@@ -189,6 +202,34 @@ function Field(props: {
       <input id={id} value={value} onChange={(e) => onChange(e.target.value)}
         aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} className={fieldCls} {...rest} />
       {error && <p id={`${id}-err`} className={errorTextCls}>{error}</p>}
+    </div>
+  );
+}
+
+/** "Claim ticket" for the welcome reward: staff redeem it from the Walk-ins tab. */
+function ClaimTicket({ name, issuedAt }: { name: string; issuedAt: Date }) {
+  const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
+  return (
+    <div className="relative mt-8 overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-indigo-950 to-indigo-500 text-left text-white shadow-[0_12px_40px_rgba(45,1,79,0.35)]">
+      {/* ticket notches */}
+      <span aria-hidden className="absolute -left-3 top-[62%] h-6 w-6 rounded-full bg-porcelain" />
+      <span aria-hidden className="absolute -right-3 top-[62%] h-6 w-6 rounded-full bg-porcelain" />
+      <div className="px-6 pb-5 pt-6">
+        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-lavender-300">Indigo welcome reward</p>
+        <p className="mt-2 font-display text-[1.75rem] font-semibold leading-tight">Complimentary Appetizer</p>
+        <p className="mt-1 text-sm text-white/75">One per guest · valid on your next visit</p>
+      </div>
+      <div className="mx-6 border-t-2 border-dashed border-white/30" />
+      <dl className="grid grid-cols-2 gap-4 px-6 pb-6 pt-5 text-sm">
+        <div>
+          <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-white/60">Guest</dt>
+          <dd className="mt-0.5 font-medium">{name}</dd>
+        </div>
+        <div>
+          <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-white/60">Issued</dt>
+          <dd className="mt-0.5 font-medium">{issued}</dd>
+        </div>
+      </dl>
     </div>
   );
 }

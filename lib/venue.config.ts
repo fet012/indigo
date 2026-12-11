@@ -33,6 +33,13 @@ export const venueConfig = {
     pool6: 3, // 3 tables for parties of 5-6
   },
 
+  // What's on, used in the 2-hour reminder email: "Don't forget, <event> is happening tonight."
+  // A date entry wins over the weekly one. Nights with no entry get a general welcome line.
+  events: {
+    byDate: {} as Record<string, string>, // e.g. "2026-12-24": "our Christmas Eve DJ set"
+    byWeekday: {} as Record<string, string>, // e.g. friday: "Live Band Night"
+  },
+
   links: {
     menu: "/menu.pdf", // Update when you have the real link
     maps: "https://maps.google.com/?q=33+Akerele+Rd,+Surulere,+Lagos",

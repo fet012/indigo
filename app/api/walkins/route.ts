@@ -8,6 +8,7 @@ import { walkInSchema } from "@/lib/validators";
 import { normalizePhone } from "@/lib/phone";
 import { getClientIp, isRateLimited } from "@/lib/rateLimit";
 import { PRIVACY_POLICY_VERSION } from "@/lib/privacy";
+import { welcomeRewardStatus } from "@/lib/rewards";
 
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 // Generous on purpose: guests on the venue Wi-Fi share one public IP.
@@ -49,18 +50,23 @@ export async function POST(req: Request) {
     }
 
     // Same phone + venue in the last 10 minutes = a resubmission, not a new visit.
-    // Respond as success so the guest just sees the thank-you screen again.
+    // Respond as success so the guest just sees the same thank-you screen again
+    // (including the reward ticket if this check-in is what unlocked it).
     const recent = await WalkIn.exists({
       venue: data.venue,
       phone,
       createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
     });
     if (recent) {
-      return NextResponse.json({ success: true, duplicate: true });
+      const existing: any = await Guest.findOne({ email: data.email }).select("welcomeRewardUnlockedAt rewardsClaimed").lean();
+      const justUnlocked =
+        welcomeRewardStatus(existing) === "unclaimed" &&
+        Date.now() - new Date(existing.welcomeRewardUnlockedAt).getTime() < DUPLICATE_WINDOW_MS;
+      return NextResponse.json({ success: true, duplicate: true, newGuest: justUnlocked });
     }
 
     const now = new Date();
-    const guest = await upsertGuest(data.email, {
+    const { guest, isNew } = await upsertGuest(data.email, {
       firstName: data.firstName,
       lastName: data.lastName,
       phone,
@@ -83,7 +89,8 @@ export async function POST(req: Request) {
       guestId: guest?._id,
     });
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    // New guest (email never seen before, from a walk-in or a reservation) = welcome reward unlocked.
+    return NextResponse.json({ success: true, newGuest: isNew }, { status: 201 });
   } catch (err) {
     console.error("Walk-in capture failed:", err);
     return NextResponse.json(
@@ -96,7 +103,8 @@ export async function POST(req: Request) {
 /**
  * Link the walk-in to the shared Guest record (same collection reservations use),
  * matched by email. Existing guests keep their name/phone from earlier bookings;
- * new guests are created from the walk-in details.
+ * new guests are created from the walk-in details and unlock the welcome reward.
+ * isNew comes from the upsert itself, so two simultaneous check-ins can't both unlock it.
  */
 async function upsertGuest(
   email: string,
@@ -108,15 +116,22 @@ async function upsertGuest(
       {
         $set: { lastWalkInAt: info.now, ...(info.birthday && { birthday: info.birthday }) },
         $min: { firstWalkInAt: info.now }, // sets it if missing, never moves it later
-        $setOnInsert: { firstName: info.firstName, lastName: info.lastName, phone: info.phone },
+        $setOnInsert: {
+          firstName: info.firstName,
+          lastName: info.lastName,
+          phone: info.phone,
+          welcomeRewardUnlockedAt: info.now,
+        },
       },
-      { upsert: true, new: true }
+      { upsert: true, new: true, includeResultMetadata: true }
     );
+  let res;
   try {
-    return await run();
+    res = await run();
   } catch (err: any) {
     // Concurrent upserts on the unique email index: the second attempt finds the doc.
     if (err?.code !== 11000) throw err;
-    return await run();
+    res = await run();
   }
+  return { guest: res.value, isNew: !res.lastErrorObject?.updatedExisting };
 }

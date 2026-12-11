@@ -14,6 +14,8 @@ export interface IBooking extends Document {
   manageTokenHash: string;
   source: "web" | "staff";
   emailStatus: "sent" | "failed" | "pending";
+  reminderSent: boolean; // 2-hour reminder email, sent by GET /api/cron/reminders
+  reminderSentAt?: Date;
   events: Array<{ at: Date; by: string; action: string; note?: string }>;
 }
 
@@ -32,6 +34,8 @@ const BookingSchema = new Schema<IBooking>(
     manageTokenHash: { type: String, required: true },
     source: { type: String, enum: ["web", "staff"], default: "web" },
     emailStatus: { type: String, enum: ["sent", "failed", "pending"], default: "pending" },
+    reminderSent: { type: Boolean, default: false },
+    reminderSentAt: Date,
     events: [{
       at: { type: Date, default: Date.now },
       by: String,

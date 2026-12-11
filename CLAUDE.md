@@ -47,3 +47,15 @@
 - Staff view: "Walk-ins" tab in `components/admin/WalkInsPanel.tsx`, data from
   `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=csv`).
 - Reuse existing styling from `app/reservations/page.tsx` (Tailwind + indigo tokens).
+## Feature: Welcome reward (walk-ins)
+- A walk-in whose email is not yet in `Guest` is a new guest: `Guest.welcomeRewardUnlockedAt` is set
+  (in the upsert, so it's race-safe) and `/welcome` shows the "complimentary appetizer" claim ticket.
+  Existing emails (walk-in or reservation) get the "Welcome back" screen.
+- Staff redeem from the Walk-ins tab → `PATCH /api/admin/walkins/[id]/redeem`, which pushes to
+  `Guest.rewardsClaimed` only if no `welcome_appetizer` claim exists (one per guest). Helper: `lib/rewards.ts`.
+
+## Feature: 2-hour reminder email
+- `GET /api/cron/reminders` (needs `CRON_SECRET`, as Bearer header or `?key=`), hit by a cPanel cron.
+  Emails confirmed bookings starting within the next 2h with `reminderSent != true`; claims the
+  booking before sending and releases it if the send fails.
+- "Tonight's event" text comes from `venueConfig.events` (by date, then weekday); optional.

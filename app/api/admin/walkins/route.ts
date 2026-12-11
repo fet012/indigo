@@ -11,6 +11,7 @@ import Guest from "@/models/Guest";
 import { getSession } from "@/lib/auth";
 import { parseRange, rangeBounds } from "@/lib/dateRange";
 import { formatBirthday } from "@/lib/birthday";
+import { welcomeRewardStatus } from "@/lib/rewards";
 
 const VENUE = "indigo";
 const MAX_ROWS = 5000;
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
       { $match: { venue: VENUE, email: { $in: emails } } },
       { $group: { _id: "$email", visits: { $sum: 1 } } },
     ]),
-    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut").lean(),
+    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt rewardsClaimed").lean(),
   ]);
   const visitsByEmail = new Map<string, number>(visitCounts.map((v: any) => [v._id, v.visits]));
   const guestByEmail = new Map<string, any>((guests as any[]).map((g) => [g.email, g]));
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
       consentAt: w.consentAt,
       birthday: formatBirthday(g?.birthday ?? w.birthday),
       unsubscribed: !!g?.emailOptOut,
+      reward: welcomeRewardStatus(g),
     };
   });
 
@@ -114,7 +116,7 @@ function csvResponse(rows: any[], range: string) {
   const headers = [
     "Date", "Time", "First Name", "Last Name", "Email", "Phone",
     "Total Visits", "Customer Type", "Has Reserved Before", "Consent Given At",
-    "Birthday", "Unsubscribed",
+    "Birthday", "Unsubscribed", "Welcome Reward",
   ];
   const lines = rows.map((r) =>
     [
@@ -130,6 +132,7 @@ function csvResponse(rows: any[], range: string) {
       new Date(r.consentAt).toISOString(),
       r.birthday,
       r.unsubscribed ? "Yes" : "No",
+      r.reward === "unclaimed" ? "Unclaimed" : r.reward === "redeemed" ? "Redeemed" : "",
     ].map(csvCell).join(",")
   );
   const today = new Date().toISOString().split("T")[0];

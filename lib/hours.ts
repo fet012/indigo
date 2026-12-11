@@ -32,4 +32,10 @@ export function slotTimesFor(isoDate: string): string[] {
   return times;
 }
 
+/** Tonight's event for a date, if one is configured in venueConfig.events. */
+export function eventFor(isoDate: string): string | undefined {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return venueConfig.events.byDate[isoDate] || venueConfig.events.byWeekday[DAY_KEYS[day]] || undefined;
+}
+
 export const isBookableTime = (isoDate: string, time: string) => slotTimesFor(isoDate).includes(time);
