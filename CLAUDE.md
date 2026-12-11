@@ -36,8 +36,11 @@
   API `POST /api/unsubscribe` (no GET, so link scanners can't unsubscribe). Links use `APP_URL`.
 
 ## Staff dashboard (`/admin`)
-- Deliberately plain: system font (`font-admin`), black/bold text, shared classes in `lib/adminUi.ts`.
-  Don't use the guest-facing display fonts or decorative styling here.
+- Original layout (sidebar, white cards, purple accents) but system font (`font-admin`) and
+  high-contrast text; phone / email / reference use `admin.phone|email|ref`. Classes in `lib/adminUi.ts`.
+  No guest-facing display fonts (Cormorant) in the dashboard.
+- Top search bar: `GET /api/admin/bookings?q=` → `searchBookings()` (reference, email, phone; all dates).
+- Staff passwords: `npm run seed:admin` (create) / `npm run seed:admin -- --reset` (reset password).
 - `components/admin/ReservationsPanel.tsx` caches loaded days and prefetches ±1 day; today's list is
   server-rendered via `lib/adminBookings.ts` (also used by `GET /api/admin/bookings`).
 

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
-import { getBookingsForDate, lagosToday } from "@/lib/adminBookings";
+import { getBookingsForDate, lagosToday, searchBookings } from "@/lib/adminBookings";
 import { createBooking } from "@/lib/availability";
 import { staffBookingSchema } from "@/lib/validators";
 import { normalizePhone } from "@/lib/phone";
@@ -17,7 +17,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const param = new URL(req.url).searchParams.get("date");
+  const { searchParams } = new URL(req.url);
+  const q = searchParams.get("q");
+  if (q) return NextResponse.json({ q, bookings: await searchBookings(q) });
+
+  const param = searchParams.get("date");
   const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : lagosToday();
 
   return NextResponse.json({ date, bookings: await getBookingsForDate(date) });

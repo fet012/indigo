@@ -22,6 +22,8 @@ const addDays = (iso: string, n: number) => {
 };
 const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const fmtShortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const fmtTime = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
@@ -38,6 +40,25 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   const [showNew, setShowNew] = useState(false);
   const [notice, setNotice] = useState("");
   const closeNew = useCallback(() => setShowNew(false), []);
+
+  // Search by phone, reference or email across all dates (server-side, debounced).
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<AdminBooking[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const searchTerm = search.trim();
+  useEffect(() => {
+    if (searchTerm.length < 3) { setResults(null); setSearching(false); return; }
+    const ctrl = new AbortController();
+    setSearching(true);
+    const t = setTimeout(() => {
+      fetch(`/api/admin/bookings?q=${encodeURIComponent(searchTerm)}`, { signal: ctrl.signal, cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => setResults(d.bookings || []))
+        .catch(() => { if (!ctrl.signal.aborted) setResults([]); })
+        .finally(() => { if (!ctrl.signal.aborted) setSearching(false); });
+    }, 300);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [searchTerm]);
 
   function onCreated(createdDate: string, reference: string) {
     setShowNew(false);
@@ -91,11 +112,14 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   }, [date, reloadKey, fetchDay]);
 
   async function updateStatus(id: string, status: string) {
-    const before = bookings;
-    const apply = (list: AdminBooking[] | null) => list?.map((b) => (b._id === id ? { ...b, status } : b)) ?? null;
-    setBookings(apply);
-    const after = apply(cache.current.get(date) ?? null);
-    if (after) cache.current.set(date, after);
+    const prev = [...(bookings ?? []), ...(results ?? [])].find((b) => b._id === id)?.status;
+    const setStatus = (value: string) => {
+      const apply = (list: AdminBooking[] | null) => list?.map((b) => (b._id === id ? { ...b, status: value } : b)) ?? null;
+      setBookings(apply);
+      setResults(apply);
+      cache.current.forEach((list, d) => cache.current.set(d, apply(list)!));
+    };
+    setStatus(status);
     try {
       const res = await fetch(`/api/admin/bookings/${id}`, {
         method: "PATCH",
@@ -104,8 +128,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
       });
       if (!res.ok) throw new Error();
     } catch {
-      setBookings(before);
-      if (before) cache.current.set(date, before);
+      if (prev) setStatus(prev);
       alert("Couldn't update the status. Please try again.");
     }
   }
@@ -116,105 +139,160 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   // Same rule as the online booking limit: only "confirmed" and "seated" use capacity.
   const capacity = venueConfig.booking.dailyCapacity;
   const capacityUsed = list.filter((b) => b.status === "confirmed" || b.status === "seated").reduce((sum, b) => sum + b.partySize, 0);
+  const inSearch = searchTerm.length >= 3;
+  const rows = inSearch ? results ?? [] : list;
 
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      {/* SEARCH: phone, reference or email, across all dates */}
+      <div className="relative mb-6">
+        <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+        </svg>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by phone number, reference code (IND-…) or email"
+          aria-label="Search reservations by phone, reference or email"
+          className={`${admin.input} w-full py-3.5 pl-12 text-base`}
+        />
+      </div>
+
+      {/* HEADER */}
+      <div className="mb-8 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div>
-          <h2 className={admin.h2}>Reservations</h2>
-          <p className="mt-1 text-base font-semibold text-gray-900">
-            {fmtDate(date)}
-            {loading && bookings && <span className="ml-2 text-sm font-medium text-gray-700">Updating…</span>}
+          <h2 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h2>
+          <p className={admin.sub}>
+            {inSearch
+              ? searching ? "Searching all dates…" : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searchTerm}” across all dates`
+              : <>{fmtDate(date)}{loading && bookings && <span className="ml-2 font-medium text-gray-700">Updating…</span>}</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day">‹ Prev</button>
-          <button onClick={() => setDate(today)} disabled={date === today} className={admin.btnOutline}>Today</button>
-          <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day">Next ›</button>
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={admin.input} aria-label="Pick a date" />
-          <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>
-          <a href="/api/admin/export" className={admin.btnOutline}>Export CSV</a>
-          <button onClick={() => { setNotice(""); setShowNew(true); }} className={admin.btn}>+ New reservation</button>
+          {inSearch ? (
+            <button onClick={() => setSearch("")} className={admin.btnOutline}>Clear search</button>
+          ) : (
+            <>
+              <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day">‹</button>
+              <button onClick={() => setDate(today)} disabled={date === today} className={admin.btnOutline}>Today</button>
+              <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day">›</button>
+              <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm">
+                <span className="text-sm font-semibold text-gray-900">Date:</span>
+                <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="cursor-pointer border-none bg-transparent text-sm font-semibold text-gray-950 outline-none" aria-label="Pick a date" />
+              </div>
+              <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>
+            </>
+          )}
+          <a href="/api/admin/export" className={admin.btnOutline}>
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            Export CSV
+          </a>
+          <button onClick={() => { setNotice(""); setShowNew(true); }} className={admin.btn}>+ New Reservation</button>
         </div>
       </div>
 
-      {notice && <p role="status" className="mb-4 rounded-md border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
+      {notice && <p role="status" className="mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { label: "Bookings", value: active.length },
-          { label: "Covers", value: covers },
-          { label: `Online limit (${capacity}/day)`, value: capacityUsed >= capacity ? `Full · ${capacityUsed}` : `${capacity - capacityUsed} left` },
-          { label: "Cancelled", value: list.length - active.length },
-        ].map((s) => (
-          <div key={s.label} className={`${admin.card} px-4 py-3`}>
-            <p className="text-sm font-semibold text-gray-800">{s.label}</p>
-            <p className="mt-1 text-2xl font-bold">{bookings ? s.value : "–"}</p>
-          </div>
-        ))}
-      </div>
+      {/* STATS */}
+      {!inSearch && (
+        <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {[
+            { label: "Total Bookings", value: active.length },
+            { label: "Expected Covers", value: covers },
+            { label: `Seats Left (of ${capacity})`, value: capacityUsed >= capacity ? "Full" : capacity - capacityUsed },
+            { label: "Cancelled", value: list.length - active.length },
+          ].map((st) => (
+            <div key={st.label} className={`${admin.card} p-6`}>
+              <p className={admin.statLabel}>{st.label}</p>
+              <p className={admin.statValue}>{bookings ? st.value : "–"}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className={`${admin.card} overflow-x-auto`}>
-        <table className="w-full border-collapse text-[15px]">
-          <thead className="border-b border-gray-300 bg-gray-100">
-            <tr>
-              <th className={admin.th}>Time</th>
-              <th className={admin.th}>Guest</th>
-              <th className={`${admin.th} hidden md:table-cell`}>Contact</th>
-              <th className={`${admin.th} hidden lg:table-cell`}>Notes</th>
-              <th className={admin.th}>Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {error && !bookings ? (
-              <tr><td colSpan={5} className="p-6 text-center font-semibold text-red-700">{error}</td></tr>
-            ) : !bookings ? (
-              <tr><td colSpan={5} className="p-6 text-center font-medium text-gray-800">Loading reservations…</td></tr>
-            ) : list.length === 0 ? (
-              <tr><td colSpan={5} className="p-6 text-center font-medium text-gray-800">No reservations for this date.</td></tr>
-            ) : (
-              list.map((b) => (
-                <tr key={b._id} className={b.status === "cancelled" ? "bg-gray-50" : "hover:bg-gray-50"}>
-                  <td className={`${admin.td} whitespace-nowrap font-bold`}>{fmtTime(b.time)}</td>
-                  <td className={admin.td}>
-                    <p className={`font-bold ${b.status === "cancelled" ? "line-through" : ""}`}>
-                      {[b.guest.title, b.guest.firstName, b.guest.lastName].filter(Boolean).join(" ")}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-gray-900">
-                      {b.partySize} {b.partySize === 1 ? "guest" : "guests"}{b.occasion ? ` · ${b.occasion}` : ""}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-gray-900 md:hidden">{b.guest.phone}</p>
-                  </td>
-                  <td className={`${admin.td} hidden md:table-cell`}>
-                    <p className="font-semibold">{b.guest.phone}</p>
-                    <p className="max-w-[240px] truncate text-sm font-medium text-gray-900">{b.guest.email}</p>
-                    <p className="mt-0.5 font-mono text-sm text-gray-800">{b.reference}</p>
-                  </td>
-                  <td className={`${admin.td} hidden max-w-[280px] lg:table-cell`}>
-                    {b.specialRequests || b.dietary ? (
-                      <p className="text-sm font-medium">{[b.dietary?.join(", "), b.specialRequests].filter(Boolean).join(" · ")}</p>
-                    ) : (
-                      <span className="text-gray-500">—</span>
-                    )}
-                  </td>
-                  <td className={admin.td}>
-                    <select
-                      value={b.status}
-                      onChange={(e) => updateStatus(b._id, e.target.value)}
-                      className={`${admin.input} cursor-pointer font-semibold ${STATUSES.find((s) => s.value === b.status)?.cls ?? ""}`}
-                      aria-label={`Status for ${b.guest.firstName} ${b.guest.lastName}`}
-                    >
-                      {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+      {/* TABLE */}
+      <div className={`${admin.card} overflow-hidden`}>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className={admin.thead}>
+                <th className={admin.th}>{inSearch ? "Date / Time" : "Time"}</th>
+                <th className={admin.th}>Guest</th>
+                <th className={`${admin.th} hidden md:table-cell`}>Contact</th>
+                <th className={`${admin.th} hidden lg:table-cell`}>Notes</th>
+                <th className={admin.th}>Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 text-sm">
+              {inSearch && searching && results === null ? (
+                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">Searching…</td></tr>
+              ) : !inSearch && error && !bookings ? (
+                <tr><td colSpan={5} className="p-8 text-center font-semibold text-red-700">{error}</td></tr>
+              ) : !inSearch && !bookings ? (
+                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">Loading reservations…</td></tr>
+              ) : rows.length === 0 ? (
+                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">
+                  {inSearch ? "No reservations match that phone, reference or email." : "No reservations found for this date."}
+                </td></tr>
+              ) : (
+                rows.map((b) => (
+                  <tr key={b._id} className={`transition hover:bg-gray-50 ${b.status === "cancelled" ? "bg-gray-50" : ""}`}>
+                    <td className={`${admin.td} whitespace-nowrap`}>
+                      <p className="text-[15px] font-bold text-gray-950">{fmtTime(b.time)}</p>
+                      {inSearch && (
+                        <button onClick={() => { setSearch(""); setDate(b.date); }} className="mt-0.5 text-xs font-semibold text-[#4C01A0] underline underline-offset-2">
+                          {fmtShortDate(b.date)}
+                        </button>
+                      )}
+                    </td>
+                    <td className={admin.td}>
+                      <p className={`text-[15px] font-bold text-gray-950 ${b.status === "cancelled" ? "line-through" : ""}`}>
+                        {[b.guest.title, b.guest.firstName, b.guest.lastName].filter(Boolean).join(" ")}
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-gray-900">
+                        {b.partySize} {b.partySize === 1 ? "Guest" : "Guests"}{b.occasion ? ` · ${b.occasion}` : ""}
+                      </p>
+                      {/* On small screens the Contact column is hidden: show the details here instead. */}
+                      <div className="mt-1 md:hidden">
+                        <p className={admin.phone}>{b.guest.phone}</p>
+                        <p className={admin.email}>{b.guest.email}</p>
+                        <p className={admin.ref}>{b.reference}</p>
+                      </div>
+                    </td>
+                    <td className={`${admin.td} hidden md:table-cell`}>
+                      <p className={admin.phone}>{b.guest.phone}</p>
+                      <p className={`${admin.email} mt-0.5`}>{b.guest.email}</p>
+                      <p className={admin.ref}>{b.reference}</p>
+                    </td>
+                    <td className={`${admin.td} hidden max-w-[260px] lg:table-cell`}>
+                      {b.specialRequests || b.dietary ? (
+                        <p className="inline-block rounded bg-indigo-50 px-2 py-1 text-sm font-semibold text-[#2D014F]">
+                          {[b.dietary?.join(", "), b.specialRequests].filter(Boolean).join(" · ")}
+                        </p>
+                      ) : (
+                        <span className="text-gray-600">—</span>
+                      )}
+                    </td>
+                    <td className={admin.td}>
+                      <select
+                        value={b.status}
+                        onChange={(e) => updateStatus(b._id, e.target.value)}
+                        className={`cursor-pointer rounded-lg border border-gray-300 bg-white p-2 text-sm font-bold outline-none focus:ring-2 focus:ring-[#4C01A0] ${STATUSES.find((st) => st.value === b.status)?.cls ?? ""}`}
+                        aria-label={`Status for ${b.guest.firstName} ${b.guest.lastName}`}
+                      >
+                        {STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                      </select>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-      {error && bookings && <p className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
+      {!inSearch && error && bookings && <p className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
     </>
   );
 }
