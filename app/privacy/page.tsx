@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <Section title="What we collect">
           <ul className="list-disc pl-5 space-y-1">
             <li>Your name, phone number and email address.</li>
-            <li>Reservation details you choose to share, such as occasion, birthday, dietary notes and special requests.</li>
+            <li>Details you choose to share, such as your birthday (day and month only), occasion, dietary notes and special requests.</li>
             <li>The dates of your reservations and visits.</li>
           </ul>
         </Section>
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-5 space-y-1">
             <li>To manage your reservation and contact you about it.</li>
             <li>To recognise returning guests and improve your experience.</li>
-            <li>With your consent, to tell you about events, offers and news from Indigo.</li>
+            <li>With your consent, to tell you about events, offers and news from Indigo, and to send you birthday messages.</li>
           </ul>
         </Section>
 
@@ -61,7 +61,8 @@ export default function PrivacyPage() {
 
         <Section title="Your rights">
           <p>
-            You may ask to access, correct or delete your data, or withdraw your consent to marketing at any time. Email{" "}
+            You may ask to access, correct or delete your data, or withdraw your consent to marketing at any time. Every
+            email we send includes an unsubscribe button, or you can email{" "}
             <a href={`mailto:${venueConfig.email}`} className="text-indigo-500 font-semibold hover:underline">{venueConfig.email}</a>{" "}
             or call {venueConfig.phone}.
           </p>

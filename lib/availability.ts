@@ -71,6 +71,8 @@ export async function createBookingSafe(data: any) {
           lastDietary: guest.dietary?.join(", "),
           lastOccasion: guest.occasion,
           lastBookingAt: new Date(),
+          // Only overwrite a stored birthday when the guest gave one this time.
+          ...(guest.birthday && { birthday: guest.birthday }),
         },
         $setOnInsert: { firstBookingAt: new Date() },
       },

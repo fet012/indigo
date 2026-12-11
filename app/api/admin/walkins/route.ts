@@ -10,6 +10,7 @@ import WalkIn from "@/models/WalkIn";
 import Guest from "@/models/Guest";
 import { getSession } from "@/lib/auth";
 import { parseRange, rangeBounds } from "@/lib/dateRange";
+import { formatBirthday } from "@/lib/birthday";
 
 const VENUE = "indigo";
 const MAX_ROWS = 5000;
@@ -50,14 +51,15 @@ export async function GET(req: Request) {
       { $match: { venue: VENUE, email: { $in: emails } } },
       { $group: { _id: "$email", visits: { $sum: 1 } } },
     ]),
-    Guest.find({ email: { $in: emails } }).select("email lastBookingAt").lean(),
+    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut").lean(),
   ]);
   const visitsByEmail = new Map<string, number>(visitCounts.map((v: any) => [v._id, v.visits]));
-  const bookedEmails = new Set((guests as any[]).filter((g) => g.lastBookingAt).map((g) => g.email));
+  const guestByEmail = new Map<string, any>((guests as any[]).map((g) => [g.email, g]));
 
   const rows = walkIns.map((w) => {
     const visits = visitsByEmail.get(w.email) ?? 1;
-    const hasBooked = bookedEmails.has(w.email);
+    const g = guestByEmail.get(w.email);
+    const hasBooked = !!g?.lastBookingAt;
     const customerType: CustomerType = visits > 1 || hasBooked ? "returning" : "new";
     return {
       _id: String(w._id),
@@ -70,6 +72,8 @@ export async function GET(req: Request) {
       hasBooked,
       customerType,
       consentAt: w.consentAt,
+      birthday: formatBirthday(g?.birthday ?? w.birthday),
+      unsubscribed: !!g?.emailOptOut,
     };
   });
 
@@ -110,6 +114,7 @@ function csvResponse(rows: any[], range: string) {
   const headers = [
     "Date", "Time", "First Name", "Last Name", "Email", "Phone",
     "Total Visits", "Customer Type", "Has Reserved Before", "Consent Given At",
+    "Birthday", "Unsubscribed",
   ];
   const lines = rows.map((r) =>
     [
@@ -123,6 +128,8 @@ function csvResponse(rows: any[], range: string) {
       r.customerType === "new" ? "New" : "Returning",
       r.hasBooked ? "Yes" : "No",
       new Date(r.consentAt).toISOString(),
+      r.birthday,
+      r.unsubscribed ? "Yes" : "No",
     ].map(csvCell).join(",")
   );
   const today = new Date().toISOString().split("T")[0];

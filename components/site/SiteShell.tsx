@@ -20,7 +20,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
       <BackgroundSlideshow photos={BACKGROUND_PHOTOS} paused={galleryOpen} />
 
       <header className="flex items-center justify-between gap-4 px-5 pb-2 pt-5 md:px-10 md:pt-8">
-        <Link href="/" className="flex items-baseline gap-2 rounded-md text-white" aria-label="Indigo by Fortys, home">
+        <Link href="/reservations" className="flex items-baseline gap-2 rounded-md text-white" aria-label="Indigo by Fortys, reservations">
           <span className="font-display text-[1.75rem] font-semibold leading-none md:text-[2rem]">Indigo</span>
           <span className="text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-lavender-300">by Fortys</span>
         </Link>

@@ -1,0 +1,35 @@
+// lib/hours.ts
+// Opening-hours helpers driven by venueConfig.hours. Pure functions: safe to import
+// from client components and API routes alike.
+import { venueConfig } from "./venue.config";
+
+const DAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+const toMinutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const toTime = (mins: number) =>
+  `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+
+/** Opening hours for an ISO date (YYYY-MM-DD), or null if closed that day. */
+export function hoursFor(isoDate: string) {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  if (Number.isNaN(day)) return null;
+  return venueConfig.hours[DAY_KEYS[day]] ?? null;
+}
+
+export const isClosedDay = (isoDate: string) => !hoursFor(isoDate);
+
+/** Every bookable start time on a date: from opening until the last seating (close − duration). */
+export function slotTimesFor(isoDate: string): string[] {
+  const hours = hoursFor(isoDate);
+  if (!hours) return [];
+  const { durationMinutes, slotIntervalMinutes } = venueConfig.booking;
+  const lastSeating = toMinutes(hours.close) - durationMinutes;
+  const times: string[] = [];
+  for (let t = toMinutes(hours.open); t <= lastSeating; t += slotIntervalMinutes) times.push(toTime(t));
+  return times;
+}
+
+export const isBookableTime = (isoDate: string, time: string) => slotTimesFor(isoDate).includes(time);

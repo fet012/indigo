@@ -17,6 +17,8 @@ export interface IGuest extends Document {
   lastBookingAt?: Date;
   firstWalkInAt?: Date; // set by /api/walkins; visit counts come from the WalkIn collection
   lastWalkInAt?: Date;
+  emailOptOut: boolean; // true = unsubscribed from marketing/birthday email (via /unsubscribe)
+  unsubscribedAt?: Date;
 }
 
 const GuestSchema = new Schema<IGuest>(
@@ -37,6 +39,8 @@ const GuestSchema = new Schema<IGuest>(
     lastBookingAt: Date,
     firstWalkInAt: Date,
     lastWalkInAt: Date,
+    emailOptOut: { type: Boolean, default: false },
+    unsubscribedAt: Date,
   },
   { timestamps: true }
 );

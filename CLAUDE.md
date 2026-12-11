@@ -8,11 +8,23 @@
 - Deployed on Vercel (with future cPanel migration)
 
 ## Existing Structure
-- `app/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
+- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm). `/` redirects here
+  (307, in `next.config.mjs`) until a homepage exists.
 - `app/api/bookings/route.ts` — POST creates a reservation, uses MongoDB transactions.
 - `app/api/availability/route.ts` — GET returns available 30-min slots.
 - `models/Booking.ts`, `models/Guest.ts`, `models/SlotUsage.ts`
-- `lib/venue.config.ts` — hours, table capacity, rules.
+- `lib/venue.config.ts` — hours (Tue–Sun 16:00–24:00, Mon closed), table capacity, rules.
+  `lib/hours.ts` derives slot times from it (last seating = close − duration); used by the
+  availability API, booking API (server-side check) and the booking page.
+- Birthday (day + month, optional) on bookings and walk-ins → `Guest.birthday`.
+  Shared picker `components/BirthdayInput.tsx`, helpers/validation `lib/birthday.ts`.
+
+## Email
+- Send **every** email via `sendEmail()` in `lib/email.ts`: it appends the Unsubscribe button
+  and List-Unsubscribe headers. `kind: "marketing"` (birthday, offers) skips `Guest.emailOptOut`;
+  `kind: "transactional"` (confirmations) always sends.
+- Unsubscribe links are HMAC-signed (`lib/unsubscribe.ts`, key = SESSION_SECRET); page `/unsubscribe`,
+  API `POST /api/unsubscribe` (no GET, so link scanners can't unsubscribe). Links use `APP_URL`.
 
 ## Scope: Indigo only
 - This codebase serves **Indigo by Fortys** only (indigobyfortys.com).
@@ -34,4 +46,4 @@
   Bump `PRIVACY_POLICY_VERSION` whenever `/privacy` text changes.
 - Staff view: "Walk-ins" tab in `components/admin/WalkInsPanel.tsx`, data from
   `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=csv`).
-- Reuse existing styling from `app/page.tsx` (Tailwind + indigo tokens).
+- Reuse existing styling from `app/reservations/page.tsx` (Tailwind + indigo tokens).

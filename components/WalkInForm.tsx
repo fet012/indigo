@@ -2,6 +2,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import PhoneInput from "@/components/PhoneInput";
+import BirthdayInput from "@/components/BirthdayInput";
+import { toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import { labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
 
@@ -11,12 +13,14 @@ type Fields = {
   email: string;
   phoneCountry: string;
   phone: string;
+  dobMonth: string;
+  dobDay: string;
   consent: boolean;
 };
 type ErrorKey = "firstName" | "lastName" | "phone" | "email" | "consent";
 const ERROR_ORDER: ErrorKey[] = ["firstName", "lastName", "phone", "email", "consent"];
 
-const EMPTY: Fields = { firstName: "", lastName: "", email: "", phoneCountry: DEFAULT_PHONE_COUNTRY, phone: "", consent: false };
+const EMPTY: Fields = { firstName: "", lastName: "", email: "", phoneCountry: DEFAULT_PHONE_COUNTRY, phone: "", dobMonth: "", dobDay: "", consent: false };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(f: Fields) {
@@ -57,7 +61,16 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
       const res = await fetch("/api/walkins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, venue }),
+        body: JSON.stringify({
+          venue,
+          firstName: fields.firstName,
+          lastName: fields.lastName,
+          email: fields.email,
+          phoneCountry: fields.phoneCountry,
+          phone: fields.phone,
+          birthday: toBirthday(fields.dobMonth, fields.dobDay),
+          consent: fields.consent,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -92,7 +105,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         </h1>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">Enjoy your evening above Lagos. We&apos;re glad you&apos;re here.</p>
         <div className="mt-8 flex flex-col gap-2">
-          <Link href="/" className={btnPrimary}>Reserve your next visit</Link>
+          <Link href="/reservations" className={btnPrimary}>Reserve your next visit</Link>
           <button type="button" onClick={reset} className={`${btnText} justify-center`}>Check in another guest</button>
         </div>
       </section>
@@ -127,6 +140,13 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
           <div className="sm:col-span-2">
             <Field id="email" label="Email address *" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com"
               value={fields.email} onChange={(v) => set("email", v)} error={err("email")} />
+          </div>
+
+          <div className="sm:col-span-2">
+            <BirthdayInput id="dob" labelClassName={labelCls} label="Birthday (optional)"
+              month={fields.dobMonth} day={fields.dobDay}
+              onChange={(m, d) => setFields((f) => ({ ...f, dobMonth: m, dobDay: d }))}
+              help="Day and month only. We may send you something special on your birthday." />
           </div>
         </div>
 

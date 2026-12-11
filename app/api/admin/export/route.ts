@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const bookings = await Booking.find({}).populate("guestId").lean();
 
   // Build CSV
-  const headers = ["Reference", "Date", "Time", "Party Size", "Status", "Occasion", "First Name", "Last Name", "Email", "Phone", "Birthday", "Notes"];
+  const headers = ["Reference", "Date", "Time", "Party Size", "Status", "Occasion", "First Name", "Last Name", "Email", "Phone", "Birthday", "Unsubscribed", "Notes"];
   const rows = bookings.map((b: any) => [
     b.reference,
     b.date,
@@ -26,7 +26,8 @@ export async function GET(req: Request) {
     b.guestId?.lastName || "",
     b.guestId?.email || "",
     b.guestId?.phone || "",
-    b.guestId?.birthday ? `${b.guestId.birthday.day}/${b.guestId.birthday.month}` : "",
+    b.guestId?.birthday?.day ? `${b.guestId.birthday.day}/${b.guestId.birthday.month}` : "",
+    b.guestId?.emailOptOut ? "Yes" : "No",
     (b.specialRequests || "").replace(/,/g, ";") // Escape commas
   ]);
 

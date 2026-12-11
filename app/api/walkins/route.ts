@@ -64,6 +64,7 @@ export async function POST(req: Request) {
       firstName: data.firstName,
       lastName: data.lastName,
       phone,
+      birthday: data.birthday,
       now,
     });
 
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       phone,
       phoneCountry: data.phoneCountry.toUpperCase(),
       email: data.email,
+      birthday: data.birthday,
       consent: true,
       consentAt: now,
       privacyVersion: PRIVACY_POLICY_VERSION,
@@ -98,13 +100,13 @@ export async function POST(req: Request) {
  */
 async function upsertGuest(
   email: string,
-  info: { firstName: string; lastName: string; phone: string; now: Date }
+  info: { firstName: string; lastName: string; phone: string; birthday?: { month: number; day: number }; now: Date }
 ) {
   const run = () =>
     Guest.findOneAndUpdate(
       { email },
       {
-        $set: { lastWalkInAt: info.now },
+        $set: { lastWalkInAt: info.now, ...(info.birthday && { birthday: info.birthday }) },
         $min: { firstWalkInAt: info.now }, // sets it if missing, never moves it later
         $setOnInsert: { firstName: info.firstName, lastName: info.lastName, phone: info.phone },
       },

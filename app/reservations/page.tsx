@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SiteShell from "@/components/site/SiteShell";
 import StepIndicator from "@/components/site/StepIndicator";
 import PhoneInput from "@/components/PhoneInput";
+import BirthdayInput from "@/components/BirthdayInput";
 import { venueConfig } from "@/lib/venue.config";
+import { isClosedDay } from "@/lib/hours";
+import { formatBirthday, toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import { labelCls, fieldCls, selectCls, btnPrimary, btnSecondary, btnText, errorTextCls } from "@/lib/ui";
 
@@ -17,7 +20,6 @@ const addDays = (iso: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-const isClosedDay = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 1; // Mondays
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const formatTime = (t: string) => {
@@ -30,7 +32,6 @@ const toMinutes = (t: string) => {
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const OCCASIONS = ["Casual Dining", "Birthday", "Anniversary", "Date Night", "Business", "First Date", "Graduation", "Other"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -166,7 +167,7 @@ export default function BookingPage() {
           email: guest.email.trim(),
           phone: normalizePhone(guest.phoneCountry, guest.phone),
           occasion: guest.occasion === "Other" ? guest.occasionOther.trim() : guest.occasion || undefined,
-          birthday: guest.dobMonth && guest.dobDay ? { month: Number(guest.dobMonth), day: Number(guest.dobDay) } : undefined,
+          birthday: toBirthday(guest.dobMonth, guest.dobDay),
           specialRequests: guest.specialRequests.trim() || undefined,
         },
       };
@@ -392,23 +393,9 @@ export default function BookingPage() {
               </div>
 
               <div className="mt-6">
-                <span id="dob-label" className={labelCls}>Birthday</span>
-                <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="dob-label">
-                  <div className="relative">
-                    <select aria-label="Birthday month" value={guest.dobMonth} onChange={(e) => setG("dobMonth", e.target.value)} className={selectCls}>
-                      <option value="">Month</option>
-                      {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-                    </select>
-                    <Chevron />
-                  </div>
-                  <div className="relative">
-                    <select aria-label="Birthday day" value={guest.dobDay} onChange={(e) => setG("dobDay", e.target.value)} className={selectCls}>
-                      <option value="">Day</option>
-                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                    <Chevron />
-                  </div>
-                </div>
+                <BirthdayInput id="dob" labelClassName={labelCls} month={guest.dobMonth} day={guest.dobDay}
+                  onChange={(m, d) => setGuest((g) => ({ ...g, dobMonth: m, dobDay: d }))}
+                  help="Day and month only. We may send you something special on your birthday." />
               </div>
 
               <div className="mt-6">
@@ -444,7 +431,7 @@ export default function BookingPage() {
               <Row label="Phone">{normalizePhone(guest.phoneCountry, guest.phone)}</Row>
               <Row label="Email"><span className="break-all">{guest.email.trim()}</span></Row>
               {occasionLabel && <Row label="Occasion">{occasionLabel}</Row>}
-              {guest.dobMonth && guest.dobDay && <Row label="Birthday">{guest.dobDay} {MONTHS[Number(guest.dobMonth) - 1]}</Row>}
+              {toBirthday(guest.dobMonth, guest.dobDay) && <Row label="Birthday">{formatBirthday(toBirthday(guest.dobMonth, guest.dobDay))}</Row>}
               {guest.specialRequests.trim() && <Row label="Requests">{guest.specialRequests.trim()}</Row>}
             </SummaryBlock>
           </div>

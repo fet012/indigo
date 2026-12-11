@@ -1,5 +1,6 @@
 // lib/validators.ts
 import { z } from "zod";
+import { birthdaySchema } from "./birthday";
 
 export const guestDetailsSchema = z.object({
   title: z.string().optional(),
@@ -9,10 +10,7 @@ export const guestDetailsSchema = z.object({
   phone: z.string().min(10, "Please enter a valid phone number"),
   occasion: z.string().optional(),
   occasionOther: z.string().optional(),
-  birthday: z.object({
-    month: z.number().min(1).max(12),
-    day: z.number().min(1).max(31)
-  }).optional(),
+  birthday: birthdaySchema.optional(),
   dietary: z.array(z.string()).optional(),
   specialRequests: z.string().max(500, "Special requests cannot exceed 500 characters").optional(),
 });
@@ -26,6 +24,7 @@ export const walkInSchema = z.object({
   email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(254),
   phoneCountry: z.string().length(2, "Please select a country code"),
   phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
+  birthday: birthdaySchema.optional(),
   consent: z.literal(true, { message: "Please accept the privacy policy to continue" }),
 });
 

@@ -15,6 +15,7 @@ export interface IWalkIn extends Document {
   phone: string; // E.164, e.g. +2349066080011
   phoneCountry: string; // ISO 3166-1 alpha-2, e.g. NG
   email: string;
+  birthday?: { day: number; month: number }; // optional, no year; also copied to Guest.birthday
   consent: true;
   consentAt: Date;
   privacyVersion: string; // which privacy policy text the guest agreed to
@@ -32,6 +33,7 @@ const WalkInSchema = new Schema<IWalkIn>(
     phone: { type: String, required: true },
     phoneCountry: { type: String, required: true },
     email: { type: String, required: true, lowercase: true, trim: true },
+    birthday: { type: { day: Number, month: Number }, default: undefined },
     // No default: consent must be explicitly given (Nigeria Data Protection Act 2023).
     consent: {
       type: Boolean,

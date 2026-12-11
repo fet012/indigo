@@ -5,6 +5,7 @@ import { createBookingSafe } from "@/lib/availability";
 import { createBookingSchema } from "@/lib/validators";
 import Booking from "@/models/Booking";
 import { sendConfirmationEmail } from "@/lib/email";
+import { isBookableTime } from "@/lib/hours";
 
 export async function POST(req: Request) {
   try {
@@ -15,6 +16,14 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message },
+        { status: 400 }
+      );
+    }
+
+    // The form only offers valid times, but the API is public: enforce opening hours here too.
+    if (!isBookableTime(parsed.data.date, parsed.data.time)) {
+      return NextResponse.json(
+        { code: "VALIDATION_ERROR", message: "We're not taking reservations at that time. Please choose another." },
         { status: 400 }
       );
     }

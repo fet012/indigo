@@ -5,15 +5,17 @@ export const venueConfig = {
   phone: "0906 608 0011",
   email: "team@fortysgroup.com",
 
+  // Opening hours (Lagos time). null = closed. "24:00" = midnight at the end of the day.
+  // Last seating = close − booking.durationMinutes (see lib/hours.ts).
   hours: {
-    monday: [],
-    tuesday: { open: "09:00", close: "21:00" },
-    wednesday: { open: "09:00", close: "21:00" },
-    thursday: { open: "09:00", close: "21:00" },
-    friday: { open: "09:00", close: "21:00" },
-    saturday: { open: "09:00", close: "21:00" },
-    sunday: { open: "09:00", close: "21:00" },
-  },
+    sunday: { open: "16:00", close: "24:00" },
+    monday: null,
+    tuesday: { open: "16:00", close: "24:00" },
+    wednesday: { open: "16:00", close: "24:00" },
+    thursday: { open: "16:00", close: "24:00" },
+    friday: { open: "16:00", close: "24:00" },
+    saturday: { open: "16:00", close: "24:00" },
+  } as Record<string, { open: string; close: string } | null>,
 
   // Booking Rules
   booking: {
