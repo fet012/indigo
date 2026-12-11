@@ -46,4 +46,7 @@ const BookingSchema = new Schema<IBooking>(
   { timestamps: true }
 );
 
+// Staff dashboard: reservations for one day, ordered by time.
+BookingSchema.index({ date: 1, time: 1 });
+
 export default mongoose.models.Booking || mongoose.model<IBooking>("Booking", BookingSchema);

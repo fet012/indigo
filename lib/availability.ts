@@ -87,6 +87,10 @@ export async function createBookingSafe(data: any) {
       [
         {
           ...data,
+          // These arrive inside data.guest; the Booking schema stores them at the top level.
+          occasion: guest.occasion,
+          specialRequests: guest.specialRequests,
+          dietary: guest.dietary,
           reference,
           guestId: guestRecord._id,
           poolSize,

@@ -26,6 +26,12 @@
 - Unsubscribe links are HMAC-signed (`lib/unsubscribe.ts`, key = SESSION_SECRET); page `/unsubscribe`,
   API `POST /api/unsubscribe` (no GET, so link scanners can't unsubscribe). Links use `APP_URL`.
 
+## Staff dashboard (`/admin`)
+- Deliberately plain: system font (`font-admin`), black/bold text, shared classes in `lib/adminUi.ts`.
+  Don't use the guest-facing display fonts or decorative styling here.
+- `components/admin/ReservationsPanel.tsx` caches loaded days and prefetches ±1 day; today's list is
+  server-rendered via `lib/adminBookings.ts` (also used by `GET /api/admin/bookings`).
+
 ## Scope: Indigo only
 - This codebase serves **Indigo by Fortys** only (indigobyfortys.com).
 - **Crobar by Fortys** (crobarlagos.com, walk-ins only, completely different design) will be a

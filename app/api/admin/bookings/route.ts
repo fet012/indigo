@@ -1,8 +1,9 @@
 // app/api/admin/bookings/route.ts
 import { NextResponse } from "next/server";
-import dbConnect from "@/lib/db";
-import Booking from "@/models/Booking";
 import { getSession } from "@/lib/auth";
+import { getBookingsForDate, lagosToday } from "@/lib/adminBookings";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -10,26 +11,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  await dbConnect();
-  const { searchParams } = new URL(req.url);
-  const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+  const param = new URL(req.url).searchParams.get("date");
+  const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : lagosToday();
 
-  const bookings = await Booking.find({ date }).populate("guestId").lean();
-
-  const flat = bookings.map((b: any) => ({
-    _id: b._id.toString(),
-    reference: b.reference,
-    partySize: b.partySize,
-    time: b.time,
-    status: b.status,
-    specialRequests: b.specialRequests,
-    guest: {
-      firstName: b.guestId?.firstName || "—",
-      lastName: b.guestId?.lastName || "",
-      phone: b.guestId?.phone || "",
-      email: b.guestId?.email || "",
-    },
-  }));
-
-  return NextResponse.json({ bookings: flat });
+  return NextResponse.json({ date, bookings: await getBookingsForDate(date) });
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
+import { admin } from "@/lib/adminUi";
 
 type WalkInRow = {
   _id: string;
@@ -34,7 +35,7 @@ function Tag({ active, onClick, children }: { active: boolean; onClick: () => vo
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`px-4 py-2 rounded-full text-sm font-medium border transition whitespace-nowrap ${active ? "bg-[#4C01A0] border-[#4C01A0] text-white" : "bg-white border-gray-200 text-gray-600 hover:border-[#4C01A0]"}`}
+      className={admin.chip(active)}
     >
       {children}
     </button>
@@ -101,29 +102,21 @@ export default function WalkInsPanel() {
 
   return (
     <>
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="font-display text-3xl font-semibold text-gray-900">Walk-ins</h2>
-          <p className="text-sm text-gray-500 mt-1">Guests who checked in with the QR code.</p>
+          <h2 className={admin.h2}>Walk-ins</h2>
+          <p className="mt-1 text-base font-semibold text-gray-900">Guests who checked in with the QR code.</p>
         </div>
-        <a
-          href={`/api/admin/walkins?${params}&format=csv`}
-          className="bg-[#4C01A0] text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-[#3A0180] transition shadow-sm flex items-center gap-2 w-full sm:w-auto justify-center"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-          Export CSV
-        </a>
+        <a href={`/api/admin/walkins?${params}&format=csv`} className={admin.btn}>Export CSV</a>
       </div>
 
-      {/* FILTER TAGS */}
-      <div className="space-y-3 mb-6">
+      <div className="mb-4 space-y-2">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {RANGE_KEYS.map((k) => (
             <Tag key={k} active={range === k} onClick={() => setRange(k)}>{RANGE_LABELS[k]}</Tag>
           ))}
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {TYPE_TAGS.map((t) => (
               <Tag key={t.key} active={type === t.key} onClick={() => setType(t.key)}>{t.label}</Tag>
@@ -134,92 +127,84 @@ export default function WalkInsPanel() {
             placeholder="Search name, email or phone"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="sm:ml-auto w-full sm:w-72 bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#4C01A0]"
+            className={`${admin.input} w-full sm:ml-auto sm:w-72`}
           />
         </div>
       </div>
 
-      {/* STATS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: "Check-ins", value: stats?.total },
-          { label: "Unique Guests", value: stats?.uniqueGuests },
-          { label: "New Guests", value: stats?.newGuests },
-          { label: "Returning Guests", value: stats?.returningGuests },
-        ].map((s) => (
-          <div key={s.label} className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-            <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider">{s.label}</p>
-            <p className="text-3xl font-display font-semibold text-gray-900 mt-2">{loading ? "–" : s.value ?? 0}</p>
+          { label: "Unique guests", value: stats?.uniqueGuests },
+          { label: "New guests", value: stats?.newGuests },
+          { label: "Returning guests", value: stats?.returningGuests },
+        ].map((st) => (
+          <div key={st.label} className={`${admin.card} px-4 py-3`}>
+            <p className="text-sm font-semibold text-gray-800">{st.label}</p>
+            <p className="mt-1 text-2xl font-bold">{loading ? "–" : st.value ?? 0}</p>
           </div>
         ))}
       </div>
 
-      {/* TABLE */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500">
-                <th className="p-4 font-semibold">When</th>
-                <th className="p-4 font-semibold">Guest</th>
-                <th className="p-4 font-semibold hidden md:table-cell">Contact</th>
-                <th className="p-4 font-semibold">Visits</th>
-                <th className="p-4 font-semibold">Reward</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 text-sm">
-              {loading ? (
-                <tr><td colSpan={5} className="p-8 text-center text-gray-500">Loading walk-ins...</td></tr>
-              ) : error ? (
-                <tr><td colSpan={5} className="p-8 text-center text-red-600">{error}</td></tr>
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={5} className="p-8 text-center text-gray-500">No walk-ins match these filters.</td></tr>
-              ) : (
-                rows.map((w) => (
-                  <tr key={w._id} className="hover:bg-gray-50 transition">
-                    <td className="p-4 whitespace-nowrap">
-                      <p className="font-semibold text-gray-900">{fmtTime(w.createdAt)}</p>
-                      <p className="text-xs text-gray-500">{fmtDate(w.createdAt)}</p>
-                    </td>
-                    <td className="p-4">
-                      <p className="font-medium text-gray-900">{w.firstName} {w.lastName}</p>
-                      <p className="text-xs text-gray-500 md:hidden">{w.phone}</p>
-                    </td>
-                    <td className="p-4 hidden md:table-cell">
-                      <p className="text-xs text-gray-900">{w.phone}</p>
-                      <p className="text-xs text-gray-500 truncate max-w-[220px]">{w.email}</p>
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${w.customerType === "returning" ? "bg-indigo-50 text-[#4C01A0]" : "bg-green-50 text-green-700"}`}>
-                        {w.customerType === "returning" ? "Returning" : "New"}
-                      </span>
-                      <p className="text-[11px] text-gray-500 mt-1">
-                        {w.visits} {w.visits === 1 ? "visit" : "visits"}{w.hasBooked ? " · has reserved" : ""}
-                      </p>
-                    </td>
-                    <td className="p-4 whitespace-nowrap">
-                      {w.reward === "unclaimed" ? (
-                        <button
-                          onClick={() => redeem(w)}
-                          disabled={redeeming === w._id}
-                          className="bg-[#4C01A0] text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-[#3A0180] transition disabled:opacity-60"
-                        >
-                          {redeeming === w._id ? "Redeeming…" : "Redeem Reward"}
-                        </button>
-                      ) : w.reward === "redeemed" ? (
-                        <span className="text-xs text-gray-500">Appetizer redeemed</span>
-                      ) : (
-                        <span className="text-xs text-gray-300">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+      <div className={`${admin.card} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[15px]">
+          <thead className="border-b border-gray-300 bg-gray-100">
+            <tr>
+              <th className={admin.th}>When</th>
+              <th className={admin.th}>Guest</th>
+              <th className={`${admin.th} hidden md:table-cell`}>Contact</th>
+              <th className={admin.th}>Visits</th>
+              <th className={admin.th}>Reward</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {loading ? (
+              <tr><td colSpan={5} className="p-6 text-center font-medium text-gray-800">Loading walk-ins…</td></tr>
+            ) : error ? (
+              <tr><td colSpan={5} className="p-6 text-center font-semibold text-red-700">{error}</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={5} className="p-6 text-center font-medium text-gray-800">No walk-ins match these filters.</td></tr>
+            ) : (
+              rows.map((w) => (
+                <tr key={w._id} className="hover:bg-gray-50">
+                  <td className={`${admin.td} whitespace-nowrap`}>
+                    <p className="font-bold">{fmtTime(w.createdAt)}</p>
+                    <p className="text-sm font-medium text-gray-900">{fmtDate(w.createdAt)}</p>
+                  </td>
+                  <td className={admin.td}>
+                    <p className="font-bold">{w.firstName} {w.lastName}</p>
+                    <p className="mt-0.5 text-sm font-medium text-gray-900 md:hidden">{w.phone}</p>
+                  </td>
+                  <td className={`${admin.td} hidden md:table-cell`}>
+                    <p className="font-semibold">{w.phone}</p>
+                    <p className="max-w-[240px] truncate text-sm font-medium text-gray-900">{w.email}</p>
+                  </td>
+                  <td className={admin.td}>
+                    <p className={`font-bold ${w.customerType === "returning" ? "text-blue-800" : "text-green-800"}`}>
+                      {w.customerType === "returning" ? "Returning" : "New"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium text-gray-900">
+                      {w.visits} {w.visits === 1 ? "visit" : "visits"}{w.hasBooked ? " · has reserved" : ""}
+                    </p>
+                  </td>
+                  <td className={`${admin.td} whitespace-nowrap`}>
+                    {w.reward === "unclaimed" ? (
+                      <button onClick={() => redeem(w)} disabled={redeeming === w._id} className={admin.btn}>
+                        {redeeming === w._id ? "Redeeming…" : "Redeem Reward"}
+                      </button>
+                    ) : w.reward === "redeemed" ? (
+                      <span className="text-sm font-semibold text-gray-800">Appetizer redeemed</span>
+                    ) : (
+                      <span className="text-gray-500">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
         {truncated && (
-          <p className="p-4 text-xs text-amber-700 bg-amber-50 border-t border-amber-100">
+          <p className="border-t border-gray-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
             Showing the most recent 5,000 check-ins. Narrow the date range to see older entries.
           </p>
         )}

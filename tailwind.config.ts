@@ -25,6 +25,8 @@ const config: Config = {
         display: ["'Cormorant Garamond'", "serif"],
         sans: ["'Montserrat'", "sans-serif"],
         script: ["'Pinyon Script'", "cursive"],
+        // Staff dashboard: the device's own UI font (Segoe UI on Windows, Roboto on Android, etc.).
+        admin: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "Arial", "sans-serif"],
       },
       borderRadius: { card: "20px", input: "12px" },
       boxShadow: { soft: "0 12px 40px rgba(45,1,79,0.10)" },
