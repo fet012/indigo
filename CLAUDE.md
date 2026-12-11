@@ -10,9 +10,18 @@
 ## Existing Structure
 - `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm). `/` redirects here
   (307, in `next.config.mjs`) until a homepage exists.
-- `app/api/bookings/route.ts` — POST creates a reservation, uses MongoDB transactions.
-- `app/api/availability/route.ts` — GET returns available 30-min slots.
-- `models/Booking.ts`, `models/Guest.ts`, `models/SlotUsage.ts`
+- `app/api/bookings/route.ts` — POST creates a reservation via `createBooking()` in `lib/availability.ts`.
+- `app/api/availability/route.ts` — GET returns `{ isFullyBooked, fitsParty, remaining, slots }`.
+- `models/Booking.ts`, `models/Guest.ts`, `models/BookingDayLock.ts`
+
+## Capacity: daily headcount (no time blocks)
+- Max `venueConfig.booking.dailyCapacity` (70) guests per date = sum of `partySize` over bookings with
+  status "confirmed" or "seated" (`ACTIVE_STATUSES`). Cancelled / no-show / completed free their seats.
+- Strictness: each booking transaction first writes that date's `BookingDayLock` doc, so concurrent
+  bookings for one date serialise (write conflict → `withTransaction` retry) before re-summing.
+- `poolSize` (2/4/6) is still stored per booking for the floor plan only.
+- Staff "New reservation" (`POST /api/admin/bookings`, `components/admin/NewReservationDialog.tsx`)
+  uses `enforceCapacity: false`: any party size/time, may exceed 70.
 - `lib/venue.config.ts` — hours (Tue–Sun 16:00–24:00, Mon closed), table capacity, rules.
   `lib/hours.ts` derives slot times from it (last seating = close − duration); used by the
   availability API, booking API (server-side check) and the booking page.
@@ -42,7 +51,7 @@
 - URL: `/welcome?venue=indigo` (QR code destination). Form: `components/WalkInForm.tsx`.
 - Fields: First Name, Last Name, Phone (required, country dropdown defaulting to Nigeria),
   **Email (required)**, Consent checkbox (required, links to `/privacy`).
-- **Do NOT touch Booking or SlotUsage collections.** Walk-ins are separate (`models/WalkIn.ts`).
+- **Do NOT touch the Booking collection.** Walk-ins are separate (`models/WalkIn.ts`).
 - One `WalkIn` document per visit; repeat customers = multiple docs with the same email.
 - Each walk-in is linked to the shared `Guest` record by email (`firstWalkInAt`/`lastWalkInAt`).
 - Phones are stored in E.164 via `lib/phone.ts` (shared by client and server).

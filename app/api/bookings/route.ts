@@ -1,7 +1,7 @@
 // app/api/bookings/route.ts
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
-import { createBookingSafe } from "@/lib/availability";
+import { createBooking } from "@/lib/availability";
 import { createBookingSchema } from "@/lib/validators";
 import Booking from "@/models/Booking";
 import { sendConfirmationEmail } from "@/lib/email";
@@ -28,11 +28,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await createBookingSafe(parsed.data);
+    const result = await createBooking(parsed.data, { source: "web", enforceCapacity: true });
 
     if (!result.success) {
       return NextResponse.json(
-        { code: "SLOT_TAKEN", message: result.error },
+        { code: "FULLY_BOOKED", message: result.error },
         { status: 409 }
       );
     }

@@ -36,7 +36,7 @@ const OCCASIONS = ["Casual Dining", "Birthday", "Anniversary", "Date Night", "Bu
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Slot = { time: string; available: boolean };
-type SlotsState = "idle" | "closed" | "loading" | "ready" | "error";
+type SlotsState = "idle" | "closed" | "full" | "loading" | "ready" | "error";
 
 type Guest = {
   title: string;
@@ -86,6 +86,7 @@ export default function BookingPage() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slotsState, setSlotsState] = useState<SlotsState>("idle");
   const [slotNotice, setSlotNotice] = useState("");
+  const [seatsLeft, setSeatsLeft] = useState<number | null>(null);
   const requestId = useRef(0);
 
   // Step 2: details
@@ -129,6 +130,9 @@ export default function BookingPage() {
       if (!res.ok) throw new Error();
       const data = await res.json();
       if (id !== requestId.current) return; // superseded by a newer request
+      // Daily capacity reached: no times at all, just the fully-booked message.
+      if (data.isFullyBooked) { setSlots([]); setSlotsState("full"); setTime(""); return; }
+      setSeatsLeft(typeof data.remaining === "number" ? data.remaining : null);
       const list: Slot[] = data.slots || [];
       setSlots(list);
       setSlotsState("ready");
@@ -290,6 +294,12 @@ export default function BookingPage() {
           <div className="mt-6 min-h-[64px] rounded-input border border-line bg-white px-5 py-4 text-[0.9375rem] leading-relaxed text-ink" aria-live="polite">
             {slotsState === "idle" && "Select a date to see available times."}
             {slotsState === "closed" && "Indigo is closed on Mondays. Please choose another day."}
+            {slotsState === "full" && (
+              <span className="text-red-800">
+                Sorry for the inconvenience, but Indigo is fully booked for this date. Please select another date or contact our customer service:{" "}
+                <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-semibold underline underline-offset-4">{venueConfig.phone}</a>.
+              </span>
+            )}
             {slotsState === "loading" && <span className="text-muted">Checking availability…</span>}
             {slotsState === "error" && (
               <>
@@ -298,7 +308,12 @@ export default function BookingPage() {
               </>
             )}
             {slotsState === "ready" && bookableCount === 0 && (
-              <>No tables left for {partyLabel} on {formatDate(date)}. Try another date, or call us on {venueConfig.phone}.</>
+              <>
+                {seatsLeft
+                  ? <>Indigo only has room for {plural(seatsLeft, "more guest", "more guests")} on {formatDate(date)}. Choose a smaller party or another date, or contact our customer service: </>
+                  : <>No tables left for {partyLabel} on {formatDate(date)}. Try another date, or contact our customer service: </>}
+                <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-medium text-indigo-500 underline underline-offset-4">{venueConfig.phone}</a>.
+              </>
             )}
             {slotsState === "ready" && bookableCount > 0 && !time && (
               <>{plural(bookableCount, "time", "times")} available on {formatDate(date)}. Choose one above.</>

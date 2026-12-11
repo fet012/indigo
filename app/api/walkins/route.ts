@@ -1,5 +1,5 @@
 // app/api/walkins/route.ts
-// Public endpoint for the /welcome QR form. Never touches Booking or SlotUsage.
+// Public endpoint for the /welcome QR form. Never touches Booking.
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import WalkIn from "@/models/WalkIn";

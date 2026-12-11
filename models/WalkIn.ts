@@ -1,5 +1,5 @@
 // models/WalkIn.ts
-// Walk-in guest capture (QR code at the venue). Kept separate from Booking/SlotUsage:
+// Walk-in guest capture (QR code at the venue). Kept separate from Booking:
 // a walk-in never consumes table capacity. Each document is ONE visit — repeat
 // customers show up as multiple WalkIn records sharing the same email/guestId.
 import mongoose, { Schema, Document, Types } from "mongoose";
@@ -12,7 +12,7 @@ export interface IWalkIn extends Document {
   source: "walk-in";
   firstName: string;
   lastName: string;
-  phone: string; // E.164, e.g. +2349066080011
+  phone: string; // E.164, e.g. +2349024590000
   phoneCountry: string; // ISO 3166-1 alpha-2, e.g. NG
   email: string;
   birthday?: { day: number; month: number }; // optional, no year; also copied to Guest.birthday

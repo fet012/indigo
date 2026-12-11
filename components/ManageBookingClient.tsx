@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { venueConfig } from "@/lib/venue.config";
 
 export default function ManageBookingClient({ booking, guest, token }: any) {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function ManageBookingClient({ booking, guest, token }: any) {
       setStatus("cancelled");
       router.refresh();
     } catch (err) {
-      setError("Something went wrong. Please call us at 0906 608 0011.");
+      setError(`Something went wrong. Please call us at ${venueConfig.phone}.`);
     } finally {
       setLoading(false);
     }

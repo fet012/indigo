@@ -1,30 +1,31 @@
+// app/api/availability/route.ts
+// GET /api/availability?date=YYYY-MM-DD&party=N
+// Daily capacity: one headcount query per request. Every opening-hours time is returned;
+// they're all available or all unavailable, depending on whether the party fits that day.
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
-import { checkAvailability } from "@/lib/availability";
+import { getDayCapacity } from "@/lib/availability";
 import { slotTimesFor } from "@/lib/hours";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const date = searchParams.get("date");
+  const partySize = parseInt(searchParams.get("party") || "", 10);
+
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !(partySize >= 1)) {
+    return NextResponse.json({ code: "BAD_REQUEST", message: "Missing or invalid date or party size" }, { status: 400 });
+  }
+
   try {
     await dbConnect();
-    const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date");
-    const partyStr = searchParams.get("party");
-
-    if (!date || !partyStr) {
-      return NextResponse.json({ code: "BAD_REQUEST", message: "Missing date or party size" }, { status: 400 });
-    }
-
-    const partySize = parseInt(partyStr);
-
-    // Start times come from venueConfig.hours (empty on closed days).
-    const slots = [];
-    for (const time of slotTimesFor(date)) {
-      const result = await checkAvailability(date, time, partySize);
-      slots.push({ time, available: result.available });
-    }
-
-    return NextResponse.json({ date, partySize, slots });
+    const { remaining, isFullyBooked } = await getDayCapacity(date);
+    const fitsParty = remaining >= partySize;
+    const slots = slotTimesFor(date).map((time) => ({ time, available: fitsParty }));
+    return NextResponse.json({ date, partySize, isFullyBooked, fitsParty, remaining, slots });
   } catch (error) {
+    console.error("Availability error:", error);
     return NextResponse.json({ code: "SERVER_ERROR", message: "Failed to fetch availability" }, { status: 500 });
   }
 }

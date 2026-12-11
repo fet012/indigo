@@ -1,7 +1,7 @@
 // lib/phone.ts
 // Shared by the welcome form (client) and the walk-ins API (server) so both validate
-// phone numbers identically. Numbers are stored in E.164 (+2349066080011) so the same
-// number typed as "0906 608 0011" or "+234 906 608 0011" is recognised as one guest.
+// phone numbers identically. Numbers are stored in E.164 (+2349024590000) so the same
+// number typed as "0902 459 0000" or "+234 902 459 0000" is recognised as one guest.
 import {
   parsePhoneNumberFromString,
   getCountries,

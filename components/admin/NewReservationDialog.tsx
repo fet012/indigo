@@ -1,0 +1,173 @@
+"use client";
+// Staff "New reservation" (e.g. a large party that phoned in). Saved like any booking,
+// but the server skips the daily guest limit and online rules (party size, opening hours).
+import { useEffect, useRef, useState } from "react";
+import { admin } from "@/lib/adminUi";
+import { venueConfig } from "@/lib/venue.config";
+
+type Form = {
+  date: string;
+  time: string;
+  partySize: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  occasion: string;
+  specialRequests: string;
+  sendConfirmation: boolean;
+};
+
+const label = "block text-sm font-semibold text-black";
+
+export default function NewReservationDialog({
+  defaultDate,
+  onClose,
+  onCreated,
+}: {
+  defaultDate: string;
+  onClose: () => void;
+  onCreated: (date: string, reference: string) => void;
+}) {
+  const [f, setF] = useState<Form>({
+    date: defaultDate, time: "", partySize: "", firstName: "", lastName: "", phone: "", email: "",
+    occasion: "", specialRequests: "", sendConfirmation: true,
+  });
+  const [booked, setBooked] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const firstField = useRef<HTMLInputElement>(null);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  useEffect(() => {
+    firstField.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // Show how full the chosen day is (informational only: staff may go over the limit).
+  useEffect(() => {
+    if (!f.date) return;
+    let cancelled = false;
+    setBooked(null);
+    fetch(`/api/availability?date=${f.date}&party=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => !cancelled && d && setBooked(venueConfig.booking.dailyCapacity - d.remaining))
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [f.date]);
+
+  const capacity = venueConfig.booking.dailyCapacity;
+  const party = Number(f.partySize) || 0;
+  const overLimit = booked !== null && booked + party > capacity;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: f.date,
+          time: f.time,
+          partySize: party,
+          sendConfirmation: f.sendConfirmation,
+          guest: {
+            firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email,
+            occasion: f.occasion, specialRequests: f.specialRequests,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.message || "Couldn't save the reservation."); return; }
+      onCreated(data.date, data.reference);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" onClick={onClose}>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-res-title"
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className={`${admin.card} my-8 w-full max-w-xl p-5 font-admin text-black`}
+      >
+        <div className="flex items-center justify-between">
+          <h2 id="new-res-title" className="text-xl font-bold">New reservation</h2>
+          <button type="button" onClick={onClose} className={admin.btnOutline}>Close</button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="nr-date" className={label}>Date</label>
+            <input ref={firstField} id="nr-date" type="date" required value={f.date} onChange={(e) => set("date", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div>
+            <label htmlFor="nr-time" className={label}>Time</label>
+            <input id="nr-time" type="time" required step={1800} value={f.time} onChange={(e) => set("time", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div>
+            <label htmlFor="nr-party" className={label}>Guests</label>
+            <input id="nr-party" type="number" required min={1} max={500} value={f.partySize} onChange={(e) => set("partySize", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+        </div>
+
+        <p className={`mt-2 text-sm font-semibold ${overLimit ? "text-amber-800" : "text-gray-800"}`}>
+          {booked === null
+            ? "Checking how full this date is…"
+            : overLimit
+              ? `${booked} of ${capacity} guests already booked. This takes the day over the ${capacity}-guest online limit (allowed for staff bookings).`
+              : `${booked} of ${capacity} guests already booked for this date.`}
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="nr-first" className={label}>First name</label>
+            <input id="nr-first" required value={f.firstName} onChange={(e) => set("firstName", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div>
+            <label htmlFor="nr-last" className={label}>Last name</label>
+            <input id="nr-last" required value={f.lastName} onChange={(e) => set("lastName", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div>
+            <label htmlFor="nr-phone" className={label}>Phone</label>
+            <input id="nr-phone" type="tel" required placeholder="0803 123 4567" value={f.phone} onChange={(e) => set("phone", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div>
+            <label htmlFor="nr-email" className={label}>Email</label>
+            <input id="nr-email" type="email" required value={f.email} onChange={(e) => set("email", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="nr-occasion" className={label}>Occasion (optional)</label>
+            <input id="nr-occasion" maxLength={60} value={f.occasion} onChange={(e) => set("occasion", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="nr-notes" className={label}>Notes / special requests (optional)</label>
+            <textarea id="nr-notes" rows={3} maxLength={500} value={f.specialRequests} onChange={(e) => set("specialRequests", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+          </div>
+        </div>
+
+        <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={f.sendConfirmation} onChange={(e) => set("sendConfirmation", e.target.checked)} className="h-4 w-4" />
+          Email the guest a confirmation
+        </label>
+
+        {error && <p role="alert" className="mt-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={admin.btnOutline}>Cancel</button>
+          <button type="submit" disabled={saving} className={admin.btn}>{saving ? "Saving…" : "Save reservation"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

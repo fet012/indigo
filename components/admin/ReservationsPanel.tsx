@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
+import { venueConfig } from "@/lib/venue.config";
+import NewReservationDialog from "@/components/admin/NewReservationDialog";
 
 const STATUSES = [
   { value: "confirmed", label: "Confirmed", cls: "text-green-800" },
@@ -33,6 +35,17 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const skipFirstFetch = useRef(initialBookings !== null);
+  const [showNew, setShowNew] = useState(false);
+  const [notice, setNotice] = useState("");
+  const closeNew = useCallback(() => setShowNew(false), []);
+
+  function onCreated(createdDate: string, reference: string) {
+    setShowNew(false);
+    setNotice(`Reservation ${reference} saved.`);
+    cache.current.delete(createdDate);
+    setDate(createdDate);
+    setReloadKey((k) => k + 1);
+  }
 
   const fetchDay = useCallback(async (d: string, signal?: AbortSignal) => {
     const res = await fetch(`/api/admin/bookings?date=${d}`, { signal, cache: "no-store" });
@@ -100,6 +113,9 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   const list = bookings ?? [];
   const active = list.filter((b) => b.status !== "cancelled");
   const covers = active.reduce((sum, b) => sum + b.partySize, 0);
+  // Same rule as the online booking limit: only "confirmed" and "seated" use capacity.
+  const capacity = venueConfig.booking.dailyCapacity;
+  const capacityUsed = list.filter((b) => b.status === "confirmed" || b.status === "seated").reduce((sum, b) => sum + b.partySize, 0);
 
   return (
     <>
@@ -117,14 +133,19 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
           <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day">Next ›</button>
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={admin.input} aria-label="Pick a date" />
           <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>
-          <a href="/api/admin/export" className={admin.btn}>Export CSV</a>
+          <a href="/api/admin/export" className={admin.btnOutline}>Export CSV</a>
+          <button onClick={() => { setNotice(""); setShowNew(true); }} className={admin.btn}>+ New reservation</button>
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
+      {notice && <p role="status" className="mb-4 rounded-md border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
+      {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
+
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: "Bookings", value: active.length },
           { label: "Covers", value: covers },
+          { label: `Online limit (${capacity}/day)`, value: capacityUsed >= capacity ? `Full · ${capacityUsed}` : `${capacity - capacityUsed} left` },
           { label: "Cancelled", value: list.length - active.length },
         ].map((s) => (
           <div key={s.label} className={`${admin.card} px-4 py-3`}>
