@@ -11,7 +11,8 @@ import Guest from "@/models/Guest";
 import { getSession } from "@/lib/auth";
 import { parseRange, rangeBounds } from "@/lib/dateRange";
 import { formatBirthday } from "@/lib/birthday";
-import { welcomeRewardStatus } from "@/lib/rewards";
+import { welcomeRewardStatus, birthdayRewardStatus } from "@/lib/rewards";
+import { csvCell } from "@/lib/csv";
 
 const VENUE = "indigo";
 const MAX_ROWS = 5000;
@@ -45,20 +46,26 @@ export async function GET(req: Request) {
 
   const walkIns: any[] = await WalkIn.find(filter).sort({ createdAt: -1 }).limit(MAX_ROWS).lean();
 
-  // Repeat-customer info: all-time walk-in count per email, plus whether they've ever booked.
+  // Repeat-customer info: every walk-in time per email (for the total and for "3rd visit"),
+  // plus whether they've ever booked.
   const emails = Array.from(new Set(walkIns.map((w) => w.email)));
-  const [visitCounts, guests] = await Promise.all([
+  const [visitTimes, guests] = await Promise.all([
     WalkIn.aggregate([
       { $match: { venue: VENUE, email: { $in: emails } } },
-      { $group: { _id: "$email", visits: { $sum: 1 } } },
+      { $group: { _id: "$email", times: { $push: "$createdAt" } } },
     ]),
-    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt rewardsClaimed").lean(),
+    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt birthdayReward rewardsClaimed").lean(),
   ]);
-  const visitsByEmail = new Map<string, number>(visitCounts.map((v: any) => [v._id, v.visits]));
+  const timesByEmail = new Map<string, number[]>(
+    visitTimes.map((v: any) => [v._id, v.times.map((t: Date) => new Date(t).getTime())])
+  );
   const guestByEmail = new Map<string, any>((guests as any[]).map((g) => [g.email, g]));
 
   const rows = walkIns.map((w) => {
-    const visits = visitsByEmail.get(w.email) ?? 1;
+    const times = timesByEmail.get(w.email) ?? [];
+    const visits = Math.max(times.length, 1);
+    // Which visit this check-in was for the guest: 1st, 2nd, 3rd…
+    const visitNumber = Math.max(times.filter((t) => t <= new Date(w.createdAt).getTime()).length, 1);
     const g = guestByEmail.get(w.email);
     const hasBooked = !!g?.lastBookingAt;
     const customerType: CustomerType = visits > 1 || hasBooked ? "returning" : "new";
@@ -70,12 +77,15 @@ export async function GET(req: Request) {
       email: w.email,
       phone: w.phone,
       visits,
+      visitNumber,
       hasBooked,
       customerType,
       consentAt: w.consentAt,
       birthday: formatBirthday(g?.birthday ?? w.birthday),
       unsubscribed: !!g?.emailOptOut,
       reward: welcomeRewardStatus(g),
+      guestId: g?._id ? String(g._id) : undefined,
+      birthdayReward: birthdayRewardStatus(g),
     };
   });
 
@@ -99,13 +109,6 @@ export async function GET(req: Request) {
 
 function escapeRegex(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function csvCell(value: unknown): string {
-  let s = value == null ? "" : String(value);
-  // Stop spreadsheet apps treating guest-entered text as a formula.
-  if (/^[=+\-@\t\r]/.test(s) && !/^\+\d+$/.test(s)) s = "'" + s;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function lagos(date: Date, opts: Intl.DateTimeFormatOptions) {

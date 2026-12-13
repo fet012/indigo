@@ -61,7 +61,7 @@ export async function POST(req: Request) {
 
     if (sendConfirmation) {
       const populated = await result.booking.populate("guestId");
-      const sent = await sendConfirmationEmail(result.booking, populated.guestId);
+      const sent = await sendConfirmationEmail(result.booking, populated.guestId, result.manageToken);
       await Booking.updateOne({ _id: result.booking._id }, { emailStatus: sent ? "sent" : "failed" });
     }
 

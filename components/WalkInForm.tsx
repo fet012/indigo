@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PhoneInput from "@/components/PhoneInput";
 import BirthdayInput from "@/components/BirthdayInput";
@@ -33,6 +33,24 @@ function validate(f: Fields) {
   return e;
 }
 
+// Saved after the first form check-in so the next QR scan checks the guest in automatically.
+// It acts like a password for check-ins (only its hash is stored on the server).
+const TOKEN_KEY = "indigo_walkin_token";
+const readToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
+const saveToken = (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* private mode: they'll use the form next time */ } };
+const clearToken = () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
+
+type Reward = "none" | "unclaimed" | "redeemed";
+type Done = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  newGuest: boolean;
+  emailSent: boolean;
+  reward: Reward;
+  at: Date;
+};
+
 const card = "w-full max-w-[34rem] rounded-[1.5rem] bg-porcelain p-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] sm:p-10 motion-safe:animate-fade-up";
 const h1 = "font-display text-[2rem] font-semibold leading-tight text-indigo-950 outline-none md:text-[2.5rem]";
 
@@ -41,8 +59,37 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
-  const [done, setDone] = useState<{ firstName: string; lastName: string; newGuest: boolean; at: Date } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  // "checking" until we know whether this browser has a saved token (avoids flashing the form).
+  const [checking, setChecking] = useState(true);
   const doneRef = useRef<HTMLHeadingElement>(null);
+  const started = useRef(false);
+
+  // Returning guest: check in with the saved token, no form.
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const token = readToken();
+    if (!token) { setChecking(false); return; }
+    fetch("/api/walkins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ venue, token }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          setDone({ firstName: data.firstName || "", lastName: "", email: "", newGuest: false, emailSent: false, reward: data.reward || "none", at: new Date() });
+          requestAnimationFrame(() => doneRef.current?.focus());
+        } else if (res.status === 401) {
+          clearToken(); // unknown device: fill in the form once more
+        } else {
+          setServerError(data.message || "We couldn't check you in automatically. Please use the form.");
+        }
+      })
+      .catch(() => setServerError("We couldn't check you in automatically. Please use the form."))
+      .finally(() => setChecking(false));
+  }, [venue]);
 
   const errors = validate(fields);
   const err = (k: ErrorKey) => (showErrors ? errors[k] : undefined);
@@ -77,7 +124,16 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         setServerError(data.message || "Something went wrong. Please try again.");
         return;
       }
-      setDone({ firstName: fields.firstName.trim(), lastName: fields.lastName.trim(), newGuest: !!data.newGuest, at: new Date() });
+      if (data.deviceToken) saveToken(data.deviceToken);
+      setDone({
+        firstName: fields.firstName.trim(),
+        lastName: fields.lastName.trim(),
+        email: fields.email.trim(),
+        newGuest: !!data.newGuest,
+        emailSent: !!data.emailSent,
+        reward: data.reward || "none",
+        at: new Date(),
+      });
       requestAnimationFrame(() => doneRef.current?.focus());
     } catch {
       setServerError("Network error. Check your connection and try again.");
@@ -86,11 +142,23 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
     }
   }
 
+  // "Not you?" / "Check in another guest": forget this browser's guest and show the form.
   function reset() {
+    clearToken();
     setFields(EMPTY);
     setShowErrors(false);
     setServerError("");
     setDone(null);
+  }
+
+  // ---------- CHECKING SAVED TOKEN ----------
+  if (checking) {
+    return (
+      <section className={`${card} text-center`} aria-live="polite">
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-indigo-500/20 border-t-indigo-500" aria-hidden />
+        <p className="mt-4 text-[0.9375rem] text-muted">Checking you in…</p>
+      </section>
+    );
   }
 
   // ---------- SUCCESS ----------
@@ -101,10 +169,28 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
           <>
             <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={h1}>Thank you for visiting!</h1>
             <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
-              You&apos;ve unlocked a complimentary appetizer on your next visit. Show this screen to your host.
+              You&apos;ve unlocked a complimentary appetizer on your next visit.
             </p>
+            {/* Source photo is only 236×295, so keep it small to stay sharp. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/appetizer.jpg"
+              alt="A complimentary appetizer: toasted crostini with brie, cranberry and walnut"
+              width={236}
+              height={295}
+              className="mx-auto mt-8 h-auto w-full max-w-[236px] rounded-[1rem] object-cover shadow-[0_8px_24px_rgba(45,1,79,0.18)]"
+            />
             <ClaimTicket name={`${done.firstName} ${done.lastName}`} issuedAt={done.at} />
-            <p className="mt-4 text-sm text-muted">Tip: take a screenshot so you have it next time.</p>
+            {done.emailSent ? (
+              <p className="mt-6 rounded-input border border-line bg-cream p-4 text-[0.9375rem] leading-relaxed text-ink">
+                <span className="font-semibold">Check your email.</span> We&apos;ve sent your reward card and how to claim it to{" "}
+                <span className="break-all font-medium">{done.email}</span>. Show that email to your host on your next visit.
+              </p>
+            ) : (
+              <p className="mt-6 rounded-input border border-line bg-cream p-4 text-[0.9375rem] leading-relaxed text-ink">
+                We couldn&apos;t send your reward email just now. Show this screen to your host on your next visit and they&apos;ll find your reward by name.
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -114,12 +200,19 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
             <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={`${h1} mt-6`}>
               Welcome back{done.firstName ? `, ${done.firstName}` : ""}!
             </h1>
-            <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">We&apos;re glad to see you again.</p>
+            <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
+              We&apos;re glad to see you again.{" "}
+              {done.reward === "unclaimed"
+                ? "Your complimentary appetizer is still waiting: show the reward email we sent you to your host."
+                : "You've claimed your free appetizer already."}
+            </p>
           </>
         )}
         <div className="mt-8 flex flex-col gap-2">
           <Link href="/reservations" className={btnPrimary}>Reserve your next visit</Link>
-          <button type="button" onClick={reset} className={`${btnText} justify-center`}>Check in another guest</button>
+          <button type="button" onClick={reset} className={`${btnText} justify-center`}>
+            {done.newGuest ? "Check in another guest" : "Not you? Fill in the form again"}
+          </button>
         </div>
       </section>
     );

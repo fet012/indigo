@@ -6,6 +6,7 @@ import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
 import NewReservationDialog from "@/components/admin/NewReservationDialog";
+import BirthdayReward from "@/components/admin/BirthdayReward";
 
 const STATUSES = [
   { value: "confirmed", label: "Confirmed", cls: "text-green-800" },
@@ -28,6 +29,11 @@ const fmtTime = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
+
+type Closure = { date: string; closed: boolean; closedBy?: string; closedAt?: string };
+
+const fmtClock = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export default function ReservationsPanel({ today, initialBookings }: { today: string; initialBookings: AdminBooking[] | null }) {
   const cache = useRef(new Map<string, AdminBooking[]>(initialBookings ? [[today, initialBookings]] : []));
@@ -111,6 +117,44 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
     return () => ctrl.abort(); // a newer date wins; stale responses are dropped
   }, [date, reloadKey, fetchDay]);
 
+  // "Stop online bookings" switch for the selected date (see /api/admin/closures).
+  const [closure, setClosure] = useState<Closure | null>(null);
+  const [toggling, setToggling] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setClosure(null);
+    fetch(`/api/admin/closures?date=${date}`, { signal: ctrl.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setClosure(d))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [date, reloadKey]);
+
+  async function toggleOnline() {
+    if (!closure || toggling) return;
+    const closing = !closure.closed;
+    const question = closing
+      ? `Stop online bookings for ${fmtDate(date)}?\n\nGuests will see "fully booked" for this date. Existing reservations are kept, and staff can still add reservations here.`
+      : `Reopen online bookings for ${fmtDate(date)}?\n\nGuests will be able to book again, up to the ${venueConfig.booking.dailyCapacity}-guest limit.`;
+    if (!window.confirm(question)) return;
+    setToggling(true);
+    try {
+      const res = await fetch("/api/admin/closures", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, closed: closing }),
+      });
+      if (res.status === 401) { window.location.href = "/admin/login"; return; }
+      if (!res.ok) throw new Error();
+      setClosure(await res.json());
+      setNotice(closing ? `Online bookings stopped for ${fmtShortDate(date)}.` : `Online bookings reopened for ${fmtShortDate(date)}.`);
+    } catch {
+      alert("Couldn't update online bookings. Please try again.");
+    } finally {
+      setToggling(false);
+    }
+  }
+
   async function updateStatus(id: string, status: string) {
     const prev = [...(bookings ?? []), ...(results ?? [])].find((b) => b._id === id)?.status;
     const setStatus = (value: string) => {
@@ -131,6 +175,15 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
       if (prev) setStatus(prev);
       alert("Couldn't update the status. Please try again.");
     }
+  }
+
+  // Birthday appetizer redeemed: update every row (and cached day) for that guest.
+  function markBirthdayRedeemed(guestId: string) {
+    const apply = (l: AdminBooking[] | null) =>
+      l?.map((b) => (b.guest._id === guestId ? { ...b, guest: { ...b.guest, birthdayReward: "redeemed" as const } } : b)) ?? null;
+    setBookings(apply);
+    setResults(apply);
+    cache.current.forEach((l, d) => cache.current.set(d, apply(l)!));
   }
 
   const list = bookings ?? [];
@@ -188,9 +241,41 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export CSV
           </a>
+          {!inSearch && (
+            <button
+              onClick={toggleOnline}
+              disabled={!closure || toggling}
+              className={
+                closure?.closed
+                  ? "inline-flex items-center justify-center gap-2 rounded-lg border border-green-700 bg-white px-3 py-2.5 text-sm font-semibold text-green-800 shadow-sm transition hover:bg-green-50 disabled:opacity-50"
+                  : "inline-flex items-center justify-center gap-2 rounded-lg border border-red-700 bg-white px-3 py-2.5 text-sm font-semibold text-red-800 shadow-sm transition hover:bg-red-50 disabled:opacity-50"
+              }
+            >
+              {toggling ? "Saving…" : closure?.closed ? "Reopen online bookings" : "Stop online bookings"}
+            </button>
+          )}
           <button onClick={() => { setNotice(""); setShowNew(true); }} className={admin.btn}>+ New Reservation</button>
         </div>
       </div>
+
+      {/* ONLINE BOOKING STATUS for the selected date */}
+      {!inSearch && closure?.closed && (
+        <div role="status" className="mb-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <p className="font-bold">Online bookings are stopped for this date.</p>
+          <p className="mt-1 font-medium">
+            Guests see &ldquo;fully booked&rdquo; on the website. You can still add reservations with + New Reservation.
+            {closure.closedBy && closure.closedAt && <> Stopped by {closure.closedBy}, {fmtClock(closure.closedAt)}.</>}
+          </p>
+        </div>
+      )}
+      {!inSearch && !closure?.closed && bookings && capacityUsed >= capacity && (
+        <div role="status" className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-bold">Online bookings stopped automatically: {capacityUsed} of {capacity} guests booked.</p>
+          <p className="mt-1 font-medium">
+            They reopen by themselves if a booking is cancelled. To keep them closed anyway, use Stop online bookings.
+          </p>
+        </div>
+      )}
 
       {notice && <p role="status" className="mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
@@ -201,7 +286,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
           {[
             { label: "Total Bookings", value: active.length },
             { label: "Expected Covers", value: covers },
-            { label: `Seats Left (of ${capacity})`, value: capacityUsed >= capacity ? "Full" : capacity - capacityUsed },
+            { label: `Seats Left (of ${capacity})`, value: closure?.closed ? "Stopped" : capacityUsed >= capacity ? "Full" : capacity - capacityUsed },
             { label: "Cancelled", value: list.length - active.length },
           ].map((st) => (
             <div key={st.label} className={`${admin.card} p-6`}>
@@ -260,6 +345,12 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
                         <p className={admin.email}>{b.guest.email}</p>
                         <p className={admin.ref}>{b.reference}</p>
                       </div>
+                      <BirthdayReward
+                        guestId={b.guest._id}
+                        name={`${b.guest.firstName} ${b.guest.lastName}`.trim()}
+                        status={b.guest.birthdayReward}
+                        onRedeemed={markBirthdayRedeemed}
+                      />
                     </td>
                     <td className={`${admin.td} hidden md:table-cell`}>
                       <p className={admin.phone}>{b.guest.phone}</p>

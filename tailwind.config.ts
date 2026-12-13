@@ -6,6 +6,11 @@ const config: Config = {
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    // Staff dashboard classes live here. Only this file from lib/, so guest pages don't change.
+    "./lib/adminUi.ts",
+    // Guest-page field/button recipes (booking + welcome). Without this, classes used only here
+    // (e.g. the buttons' px-8 padding) are never generated and the buttons collapse into circles.
+    "./lib/ui.ts",
   ],
   theme: {
     extend: {

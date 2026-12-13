@@ -1,30 +1,14 @@
 // components/ManageBookingClient.tsx
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { venueConfig } from "@/lib/venue.config";
 
-export default function ManageBookingClient({ booking, guest, token }: any) {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState(booking.status);
-
-  const handleCancel = async () => {
-    if (!confirm("Are you sure you want to cancel this reservation? This cannot be undone.")) return;
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/bookings/manage/${token}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to cancel");
-      setStatus("cancelled");
-      router.refresh();
-    } catch (err) {
-      setError(`Something went wrong. Please call us at ${venueConfig.phone}.`);
-    } finally {
-      setLoading(false);
-    }
-  };
+export default function ManageBookingClient({ booking, guest }: any) {
+  const status = booking.status;
+  // Guests can't cancel online: they message customer service, who cancel it in the dashboard.
+  const waText = `Hi Indigo, I'd like to cancel my reservation ${booking.reference} (${booking.date} at ${booking.time}).`;
+  const waLink = `https://wa.me/${venueConfig.whatsapp}?text=${encodeURIComponent(waText)}`;
+  const waDisplay = venueConfig.phone.replace(/^(\d{4})(\d{3})(\d{4})$/, "$1 $2 $3");
 
   return (
     <main className="min-h-screen bg-cream py-12 px-4 flex justify-center items-start">
@@ -50,14 +34,16 @@ export default function ManageBookingClient({ booking, guest, token }: any) {
             </div>
           )}
 
-          {error && <div className="bg-red-50 text-red-600 p-3 rounded-input mb-4 text-sm">{error}</div>}
-
           {status !== "cancelled" ? (
-            <div className="space-y-3">
-              <button onClick={handleCancel} disabled={loading} className="w-full border border-red-200 text-red-600 py-3 rounded-input font-medium hover:bg-red-50 transition-colors disabled:opacity-50">
-                {loading ? "Cancelling..." : "Cancel Reservation"}
-              </button>
-              <p className="text-center text-xs text-muted">Free cancellation up to 24 hours before your reservation.</p>
+            <div className="rounded-input bg-cream p-5 text-center">
+              <p className="text-sm text-ink">
+                To cancel your reservation, please reach out to customer service on WhatsApp:{" "}
+                <span className="font-medium">{waDisplay}</span>
+              </p>
+              <a href={waLink} target="_blank" rel="noopener noreferrer"
+                className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-indigo-500 px-6 font-medium text-white transition-colors hover:bg-indigo-900">
+                Message us on WhatsApp
+              </a>
             </div>
           ) : (
             <p className="text-center text-muted text-sm py-4">This booking has been cancelled.</p>

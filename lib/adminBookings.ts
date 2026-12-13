@@ -3,6 +3,7 @@
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
 import Guest from "@/models/Guest";
+import { birthdayRewardStatus, type RewardStatus } from "@/lib/rewards";
 
 export type AdminBooking = {
   _id: string;
@@ -14,14 +15,22 @@ export type AdminBooking = {
   occasion?: string;
   specialRequests?: string;
   dietary?: string[];
-  guest: { title?: string; firstName: string; lastName: string; phone: string; email: string };
+  guest: {
+    _id?: string;
+    title?: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    email: string;
+    birthdayReward: RewardStatus; // birthday appetizer, while it's valid
+  };
 };
 
 const LAGOS_OFFSET_MS = 60 * 60 * 1000; // WAT, UTC+1, no DST
 export const lagosToday = () => new Date(Date.now() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
 
 const BOOKING_FIELDS = "date reference partySize time status occasion specialRequests dietary guestId";
-const GUEST_FIELDS = "title firstName lastName phone email";
+const GUEST_FIELDS = "title firstName lastName phone email birthdayReward rewardsClaimed";
 
 export async function getBookingsForDate(date: string): Promise<AdminBooking[]> {
   await dbConnect();
@@ -74,6 +83,8 @@ function toAdminBooking(b: any): AdminBooking {
     specialRequests: b.specialRequests || undefined,
     dietary: b.dietary?.length ? b.dietary : undefined,
     guest: {
+      _id: b.guestId?._id ? String(b.guestId._id) : undefined,
+      birthdayReward: birthdayRewardStatus(b.guestId),
       title: b.guestId?.title || undefined,
       firstName: b.guestId?.firstName || "—",
       lastName: b.guestId?.lastName || "",

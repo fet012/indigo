@@ -20,6 +20,17 @@
 - Strictness: each booking transaction first writes that date's `BookingDayLock` doc, so concurrent
   bookings for one date serialise (write conflict → `withTransaction` retry) before re-summing.
 - `poolSize` (2/4/6) is still stored per booking for the floor plan only.
+- Staff "Stop online bookings" per date (for days filled via DMs/phone): `BookingDayLock.onlineClosed`,
+  set via `PUT /api/admin/closures` (`setDayClosed()` in `lib/availability.ts`). Checked inside the
+  booking transaction (race-safe). Public API reports a stopped day as `isFullyBooked`. Staff bookings unaffected.
+- Tailwind only scans `lib/adminUi.ts` (admin) and `lib/ui.ts` (guest fields/buttons) from `lib/`;
+  keep class strings there or in components, or they won't be generated.
+- Booking confirmation "Add to Calendar" (`lib/calendar.ts`): Apple devices get the inline `.ics`
+  (opens Calendar), others get a Google Calendar link.
+- Guests cannot cancel online. `/manage/[token]` (linked from the confirmation screen and the
+  confirmation email's "Click here to cancel your reservation") tells them to WhatsApp customer
+  service (`venueConfig.whatsapp`); staff cancel in the dashboard. There is no guest cancel API.
+- House rules: table held 30 min past booking time (grace period); bookings last 2h (`durationMinutes`).
 - Staff "New reservation" (`POST /api/admin/bookings`, `components/admin/NewReservationDialog.tsx`)
   uses `enforceCapacity: false`: any party size/time, may exceed 70.
 - `lib/venue.config.ts` — hours (Tue–Sun 16:00–24:00, Mon closed), table capacity, rules.
@@ -27,6 +38,18 @@
   availability API, booking API (server-side check) and the booking page.
 - Birthday (day + month, optional) on bookings and walk-ins → `Guest.birthday`.
   Shared picker `components/BirthdayInput.tsx`, helpers/validation `lib/birthday.ts`.
+
+## Production / security
+- Rate limits (`lib/rateLimit.ts`, MongoDB-backed): bookings 15/10 min per IP + 5/h per email; walk-ins
+  30/10 min per IP; staff login 20/15 min per IP + 10/15 min per email. IP = rightmost X-Forwarded-For;
+  unknown IP is not IP-limited (avoids one shared bucket).
+- Free-text fields use `text()`/`requiredText()` in `lib/validators.ts` (max length, no HTML tags).
+  Output is still escaped everywhere (React, `escapeHtml` in emails, `lib/csv.ts` in exports).
+- `SESSION_SECRET` is required in production (`lib/auth.ts` refuses all sessions without it).
+- Errors to clients are generic; details go to `console.error` only.
+- SEO: share metadata in `app/layout.tsx` (image `public/images/og-share.jpg`, 1200×630),
+  `app/robots.ts`, `app/sitemap.ts`. Admin, manage, welcome, unsubscribe are `noindex`.
+- `next.config.mjs`: `output: "standalone"`, `images.unoptimized` (no sharp on cPanel), security headers.
 
 ## Email
 - Send **every** email via `sendEmail()` in `lib/email.ts`: it appends the Unsubscribe button
@@ -59,18 +82,44 @@
 - Each walk-in is linked to the shared `Guest` record by email (`firstWalkInAt`/`lastWalkInAt`).
 - Phones are stored in E.164 via `lib/phone.ts` (shared by client and server).
 - Duplicate guard: same phone + venue within 10 minutes → treated as success, not saved.
+- Recurring visits: each form check-in returns a 32-char `deviceToken`; the page keeps it in
+  `localStorage` (`indigo_walkin_token`) and on the next scan POSTs `{ venue, token }` to `/api/walkins`
+  instead of showing the form ("Not you?" clears it). Only the SHA-256 hash is stored (`Guest.deviceToken`,
+  one device per guest: a new form check-in replaces it). Every visit (form or token) = one `WalkIn` doc
+  (token visits copy contact + consent from the guest's last one) + `Guest.visitHistory` entry + `visitCount` + 1.
+- Walk-ins get exactly one email ever: the welcome reward card, on their first check-in.
 - Basic IP rate limit (MongoDB-backed, `lib/rateLimit.ts`): 30 per 10 min per IP (venue Wi-Fi is shared).
 - Consent is explicit (no default); store `consentAt` + `privacyVersion` (`lib/privacy.ts`).
   Bump `PRIVACY_POLICY_VERSION` whenever `/privacy` text changes.
 - Staff view: "Walk-ins" tab in `components/admin/WalkInsPanel.tsx`, data from
   `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=csv`).
+  Each row shows "(3rd visit)"; "Visit history" opens a dialog fed by `GET /api/admin/walkins/[id]/visits`.
 - Reuse existing styling from `app/reservations/page.tsx` (Tailwind + indigo tokens).
 ## Feature: Welcome reward (walk-ins)
+- One reward per email AND per phone number: a new email whose phone was already used (any walk-in,
+  or another Guest) gets no reward.
 - A walk-in whose email is not yet in `Guest` is a new guest: `Guest.welcomeRewardUnlockedAt` is set
   (in the upsert, so it's race-safe) and `/welcome` shows the "complimentary appetizer" claim ticket.
   Existing emails (walk-in or reservation) get the "Welcome back" screen.
+- New guests are also emailed the reward (`sendWelcomeRewardEmail()` in `lib/email.ts`, image
+  `public/images/appetizer.jpg`, absolute URL via `APP_URL`). Duplicate check-ins don't resend it.
 - Staff redeem from the Walk-ins tab → `PATCH /api/admin/walkins/[id]/redeem`, which pushes to
   `Guest.rewardsClaimed` only if no `welcome_appetizer` claim exists (one per guest). Helper: `lib/rewards.ts`.
+
+## Feature: Thank-you email
+- `sendThankYouEmail()` (`kind: "marketing"`), fired without awaiting from `PATCH /api/admin/bookings/[id]`
+  when a booking's status changes to "completed" (not when it already was).
+- `RESEND_API_KEY` and `EMAIL_FROM` come only from the environment; if either is missing, sends fail
+  (logged with `console.error`).
+
+## Feature: Birthday email + appetizer
+- `GET /api/cron/birthdays` (same `CRON_SECRET` auth as reminders, `lib/cron.ts`), run daily by a cPanel cron
+  (e.g. 09:00). Emails guests whose `Guest.birthday` is today (`sendBirthdayEmail()`, `kind: "marketing"`,
+  so unsubscribed guests are skipped), and catches up on the last 2 days if a run was missed.
+- Reward: one per guest per year (`Guest.birthdayReward { year, issuedAt, validUntil }`) and per phone number
+  per year; valid on the birthday + 7 days (`BIRTHDAY_REWARD_DAYS` in `lib/rewards.ts`). 29 Feb → 28 Feb.
+- Staff redeem with `components/admin/BirthdayReward.tsx` (Reservations + Walk-ins rows) →
+  `PATCH /api/admin/guests/[id]/birthday-reward` → `rewardsClaimed` entry `{ type: "birthday_appetizer", year }`.
 
 ## Feature: 2-hour reminder email
 - `GET /api/cron/reminders` (needs `CRON_SECRET`, as Bearer header or `?key=`), hit by a cPanel cron.

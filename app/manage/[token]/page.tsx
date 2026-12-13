@@ -18,5 +18,5 @@ export default async function ManagePage({ params }: { params: { token: string }
   const b: any = booking;
   const guest: any = b.guestId;
 
-  return <ManageBookingClient booking={JSON.parse(JSON.stringify(b))} guest={JSON.parse(JSON.stringify(guest))} token={params.token} />;
+  return <ManageBookingClient booking={JSON.parse(JSON.stringify(b))} guest={JSON.parse(JSON.stringify(guest))} />;
 }

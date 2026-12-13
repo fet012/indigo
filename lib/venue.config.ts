@@ -3,6 +3,8 @@ export const venueConfig = {
   name: "Indigo by Fortys",
   address: "33 Akerele Rd, Surulere, Lagos (Rooftop)",
   phone: "09024590000",
+  // Customer-service WhatsApp, international format without "+" (wa.me links). Guests cancel here.
+  whatsapp: "2349024590000",
   email: "team@fortysgroup.com",
 
   // Opening hours (Lagos time). null = closed. "24:00" = midnight at the end of the day.

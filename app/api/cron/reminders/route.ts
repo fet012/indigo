@@ -7,36 +7,24 @@
 // been reminded yet. Bookings start on the half hour, so this catches all of them:
 // run every 15 minutes for reminders close to 2 hours before, or hourly for 1–2 hours before.
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
 import "@/models/Guest"; // registers the model for populate()
 import { sendReminderEmail } from "@/lib/email";
 import { eventFor } from "@/lib/hours";
+import { cronAuthError } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
 
 const LAGOS_OFFSET_MS = 60 * 60 * 1000; // WAT, UTC+1, no DST
 const REMIND_BEFORE_MS = 2 * 60 * 60 * 1000;
 
-function authorized(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const given =
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? new URL(req.url).searchParams.get("key") ?? "";
-  const a = Buffer.from(given);
-  const b = Buffer.from(secret);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
 /** Booking start as a real instant: date + time are Lagos local time. */
 const startsAt = (date: string, time: string) => Date.parse(`${date}T${time}:00+01:00`);
 
 export async function GET(req: Request) {
-  if (!process.env.CRON_SECRET) {
-    return NextResponse.json({ message: "CRON_SECRET is not configured." }, { status: 503 });
-  }
-  if (!authorized(req)) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const authError = cronAuthError(req);
+  if (authError) return authError;
 
   await dbConnect();
   const now = Date.now();

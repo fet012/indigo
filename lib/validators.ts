@@ -1,27 +1,49 @@
 // lib/validators.ts
 import { z } from "zod";
 import { birthdaySchema } from "./birthday";
+import { venueConfig } from "./venue.config";
+
+// Defence in depth against stored XSS. Output is always escaped (React, escapeHtml in emails,
+// csvCell in exports); this also refuses HTML tags and control characters at the door, while
+// still allowing everyday text like "<3", "a > b" or "Table for 2 & a high chair".
+const HTML_TAG = /<\s*[a-z!/?]/i;
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+const text = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} is too long (max ${max} characters)`)
+    .refine((s) => !HTML_TAG.test(s), `${label} can't contain HTML`)
+    .refine((s) => !CONTROL_CHARS.test(s), `${label} contains invalid characters`);
+
+const requiredText = (max: number, label: string) => text(max, label).refine((s) => s.length > 0, `${label} is required`);
+
+const emailField = (message: string) => z.string().trim().toLowerCase().max(254, message).email(message);
+
+/** E.164, e.g. +2348031234567. The booking form normalises with lib/phone.ts before sending. */
+const e164 = z.string().trim().regex(/^\+[1-9]\d{6,14}$/, "Please enter a valid phone number");
 
 export const guestDetailsSchema = z.object({
-  title: z.string().optional(),
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-  email: z.string().email("Please enter a valid email address"),
-  phone: z.string().min(10, "Please enter a valid phone number"),
-  occasion: z.string().optional(),
-  occasionOther: z.string().optional(),
+  title: text(10, "Title").optional(),
+  firstName: requiredText(60, "First name"),
+  lastName: requiredText(60, "Last name"),
+  email: emailField("Please enter a valid email address"),
+  phone: e164,
+  occasion: text(60, "Occasion").optional(),
+  occasionOther: text(60, "Occasion").optional(),
   birthday: birthdaySchema.optional(),
-  dietary: z.array(z.string()).optional(),
-  specialRequests: z.string().max(500, "Special requests cannot exceed 500 characters").optional(),
+  dietary: z.array(text(40, "Dietary note")).max(10).optional(),
+  specialRequests: text(500, "Special requests").optional(),
 });
 
 // Walk-in capture. Phone format is checked separately with lib/phone.ts (normalizePhone),
 // which needs the selected country to interpret local numbers like "0902 459 0000".
 export const walkInSchema = z.object({
   venue: z.enum(["indigo"]).default("indigo"),
-  firstName: z.string().trim().min(1, "First name is required").max(60),
-  lastName: z.string().trim().min(1, "Last name is required").max(60),
-  email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(254),
+  firstName: requiredText(60, "First name"),
+  lastName: requiredText(60, "Last name"),
+  email: emailField("Please enter a valid email address"),
   phoneCountry: z.string().length(2, "Please select a country code"),
   phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
   birthday: birthdaySchema.optional(),
@@ -30,8 +52,14 @@ export const walkInSchema = z.object({
 
 export type WalkInInput = z.infer<typeof walkInSchema>;
 
+// Returning visit from a recognised device: only the token saved by /welcome, no form fields.
+export const walkInTokenSchema = z.object({
+  venue: z.enum(["indigo"]).default("indigo"),
+  token: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invalid token"),
+});
+
 export const createBookingSchema = z.object({
-  partySize: z.number().min(1).max(6),
+  partySize: z.number().int().min(1).max(venueConfig.booking.maxPartySizeOnline),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format (HH:mm)"),
   guest: guestDetailsSchema,
@@ -43,12 +71,12 @@ export const staffBookingSchema = z.object({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time"),
   partySize: z.number().int().min(1, "Party size must be at least 1").max(500),
   guest: z.object({
-    firstName: z.string().trim().min(1, "First name is required").max(60),
-    lastName: z.string().trim().min(1, "Last name is required").max(60),
-    email: z.string().trim().toLowerCase().email("Enter a valid email address").max(254),
+    firstName: requiredText(60, "First name"),
+    lastName: requiredText(60, "Last name"),
+    email: emailField("Enter a valid email address"),
     phone: z.string().trim().min(4, "Enter a valid phone number").max(25),
-    occasion: z.string().trim().max(60).optional(),
-    specialRequests: z.string().trim().max(500).optional(),
+    occasion: text(60, "Occasion").optional(),
+    specialRequests: text(500, "Special requests").optional(),
   }),
   sendConfirmation: z.boolean().default(true),
 });

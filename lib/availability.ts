@@ -26,11 +26,42 @@ export async function guestsBookedOn(date: string, session?: ClientSession): Pro
   return row?.guests ?? 0;
 }
 
+/**
+ * Online availability for a date. `closed` = staff stopped online bookings (e.g. the day filled up
+ * through DMs/phone). Guests see a closed day exactly like a full one.
+ */
 export async function getDayCapacity(date: string) {
   const capacity = venueConfig.booking.dailyCapacity;
-  const booked = await guestsBookedOn(date);
+  const [booked, closure] = await Promise.all([guestsBookedOn(date), getDayClosure(date)]);
   const remaining = Math.max(0, capacity - booked);
-  return { capacity, booked, remaining, isFullyBooked: remaining === 0 };
+  return { capacity, booked, remaining, closed: closure.closed, isFullyBooked: remaining === 0 || closure.closed };
+}
+
+export async function getDayClosure(date: string) {
+  const lock: any = await BookingDayLock.findOne({ date }).select("onlineClosed closedBy closedAt").lean();
+  return {
+    closed: !!lock?.onlineClosed,
+    closedBy: lock?.onlineClosed ? (lock.closedBy as string | undefined) : undefined,
+    closedAt: lock?.onlineClosed ? (lock.closedAt as Date | undefined) : undefined,
+  };
+}
+
+/**
+ * Staff switch: stop / reopen online bookings for one date. Staff reservations are never blocked.
+ * Bumps `version` too, so a guest booking transaction running at the same moment conflicts,
+ * retries, and then sees the new setting.
+ */
+export async function setDayClosed(date: string, closed: boolean, by: string) {
+  const update = closed
+    ? { $set: { onlineClosed: true, closedBy: by, closedAt: new Date() }, $inc: { version: 1 } }
+    : { $set: { onlineClosed: false }, $unset: { closedBy: 1, closedAt: 1 }, $inc: { version: 1 } };
+  try {
+    await BookingDayLock.updateOne({ date }, update, { upsert: true });
+  } catch (err: any) {
+    if (err?.code !== 11000) throw err; // two first-time upserts for a date raced; the doc exists now
+    await BookingDayLock.updateOne({ date }, update);
+  }
+  return getDayClosure(date);
 }
 
 type NewBooking = {
@@ -73,10 +104,18 @@ export async function createBooking(
     try {
       let created: any;
       // withTransaction retries the whole function on write conflicts (see BookingDayLock).
+      // Majority read/write concern: a committed booking survives a primary failover, and the
+      // re-sum on retry sees every booking that committed before it.
       await session.withTransaction(async () => {
-        await BookingDayLock.updateOne({ date }, { $inc: { version: 1 } }, { upsert: true, session });
+        const lock: any = await BookingDayLock.findOneAndUpdate(
+          { date },
+          { $inc: { version: 1 } },
+          { upsert: true, new: true, session }
+        );
 
         if (opts.enforceCapacity) {
+          // Staff stopped online bookings for this date: guests get the fully-booked message.
+          if (lock?.onlineClosed) throw new CapacityError(0);
           const booked = await guestsBookedOn(date, session);
           if (booked + partySize > capacity) throw new CapacityError(Math.max(0, capacity - booked));
         }
@@ -121,7 +160,7 @@ export async function createBooking(
           { session }
         );
         created = booking;
-      });
+      }, { readConcern: { level: "majority" }, writeConcern: { w: "majority" } });
       return created;
     } finally {
       await session.endSession();

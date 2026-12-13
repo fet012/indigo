@@ -10,6 +10,7 @@ import { isClosedDay } from "@/lib/hours";
 import { formatBirthday, toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import { labelCls, fieldCls, selectCls, btnPrimary, btnSecondary, btnText, errorTextCls } from "@/lib/ui";
+import { addToCalendarHref } from "@/lib/calendar";
 
 // ---------- helpers (Lagos time: UTC+1, no DST) ----------
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
@@ -231,7 +232,7 @@ export default function BookingPage() {
           <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
             <div>
               <label htmlFor="restaurant" className={labelCls}>Restaurant</label>
-              <input id="restaurant" readOnly value="Indigo, Surulere Rooftop" className={`${fieldCls} cursor-default`} />
+              <input id="restaurant" readOnly value="Indigo Restaurant & Cocktail Lounge" className={`${fieldCls} cursor-default`} />
             </div>
 
             <div>
@@ -454,10 +455,10 @@ export default function BookingPage() {
           <div className="mt-6 flex items-start gap-3 rounded-input border border-line bg-cream p-4">
             <input id="agree" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-indigo-500" />
-            <label htmlFor="agree" className="cursor-pointer text-[0.9375rem] leading-relaxed text-ink">
+            <label htmlFor="agree" className="cursor-pointer text-[0.8375rem] leading-relaxed text-ink">
               I accept the{" "}
               <button type="button" onClick={() => setShowRules(true)} className="font-semibold text-indigo-500 underline underline-offset-4 hover:text-indigo-900">
-                house rules and cancellation policy
+                house rules & cancellation policy
               </button>.
             </label>
           </div>
@@ -493,7 +494,15 @@ export default function BookingPage() {
           </div>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <a href={`/api/bookings/${result.manageToken}/ics`} className={btnPrimary}>Add to Calendar</a>
+            {/* Google Calendar opens in a new tab; on Apple devices the .ics opens Calendar in place. */}
+            {(() => {
+              const href = addToCalendarHref({ ...result, date, time, partySize });
+              const external = href.startsWith("http");
+              return (
+                <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className={btnPrimary}>Add to Calendar</a>
+              );
+            })()}
             <a href={`/manage/${result.manageToken}`} className={btnSecondary}>Manage Booking</a>
           </div>
           <button type="button" onClick={startOver} className={`${btnText} mt-4`}>Make another booking</button>
@@ -577,7 +586,7 @@ function HouseRulesDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const rules: [string, string][] = [
-    ["Grace period", "Your table is held for 15 minutes past your booking time. After that it may be given to other guests."],
+    ["Grace period", "Your table is held for 30 minutes past your booking time. After that it may be given to other guests."],
     ["Dress code", "Smart casual."],
     ["Cancellations", `Cancel or change online up to 24 hours before your booking. Within 24 hours, please call ${venueConfig.phone}.`],
     ["Outside food & drink", "Not permitted."],

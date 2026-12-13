@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
 import { admin } from "@/lib/adminUi";
+import BirthdayReward from "@/components/admin/BirthdayReward";
 
 type WalkInRow = {
   _id: string;
@@ -11,9 +12,12 @@ type WalkInRow = {
   email: string;
   phone: string;
   visits: number;
+  visitNumber: number; // which visit this check-in was for the guest (1st, 2nd…)
   hasBooked: boolean;
   customerType: "new" | "returning";
   reward: "none" | "unclaimed" | "redeemed";
+  guestId?: string;
+  birthdayReward: "none" | "unclaimed" | "redeemed";
 };
 
 type Stats = { total: number; uniqueGuests: number; newGuests: number; returningGuests: number };
@@ -29,6 +33,82 @@ const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short" });
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
+
+/** 1 → "1st", 2 → "2nd", 11 → "11th", 23 → "23rd". */
+function ordinal(n: number) {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** Every QR check-in by one guest (GET /api/admin/walkins/[id]/visits). */
+function VisitHistoryDialog({ walkIn, onClose }: { walkIn: WalkInRow; onClose: () => void }) {
+  const [visits, setVisits] = useState<{ venue: string; visitedAt: string }[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetch(`/api/admin/walkins/${walkIn._id}/visits`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        setVisits((await res.json()).visits || []);
+      })
+      .catch(() => setError("Couldn't load the visit history. Please try again."));
+  }, [walkIn._id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="visit-history-title"
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-xl bg-white shadow-xl"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5">
+          <div>
+            <h3 id="visit-history-title" className="text-lg font-bold text-gray-950">Visit history</h3>
+            <p className="mt-0.5 text-[15px] font-semibold text-gray-900">{walkIn.firstName} {walkIn.lastName}</p>
+            <p className={admin.email}>{walkIn.email}</p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-gray-700 hover:bg-gray-100">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div className="overflow-y-auto p-5">
+          {error ? (
+            <p className="font-semibold text-red-700">{error}</p>
+          ) : !visits ? (
+            <p className="font-semibold text-gray-900">Loading…</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm font-semibold text-gray-900">
+                {visits.length} {visits.length === 1 ? "visit" : "visits"}
+              </p>
+              <ol className="divide-y divide-gray-200">
+                {visits.map((v, i) => (
+                  <li key={v.visitedAt + i} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="font-bold text-gray-950">{ordinal(visits.length - i)} visit</span>
+                    <span className="font-medium text-gray-900">
+                      {new Date(v.visitedAt).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                      {" · "}
+                      {fmtTime(v.visitedAt)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Tag({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -53,6 +133,7 @@ export default function WalkInsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [redeeming, setRedeeming] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<WalkInRow | null>(null);
 
   // One reward per guest: on success, mark every row for that email as redeemed.
   async function redeem(w: WalkInRow) {
@@ -175,7 +256,13 @@ export default function WalkInsPanel() {
                     <p className="text-sm font-semibold text-gray-900">{fmtDate(w.createdAt)}</p>
                   </td>
                   <td className={admin.td}>
-                    <p className="text-[15px] font-bold text-gray-950">{w.firstName} {w.lastName}</p>
+                    <p className="text-[15px] font-bold text-gray-950">
+                      {w.firstName} {w.lastName}{" "}
+                      <span className="font-semibold text-gray-700">({ordinal(w.visitNumber)} visit)</span>
+                    </p>
+                    <button onClick={() => setHistoryFor(w)} className="mt-0.5 text-sm font-semibold text-[#4C01A0] underline underline-offset-2 hover:text-[#2D014F]">
+                      Visit history
+                    </button>
                     <div className="mt-1 md:hidden">
                       <p className={admin.phone}>{w.phone}</p>
                       <p className={admin.email}>{w.email}</p>
@@ -196,19 +283,26 @@ export default function WalkInsPanel() {
                   <td className={`${admin.td} whitespace-nowrap`}>
                     {w.reward === "unclaimed" ? (
                       <button onClick={() => redeem(w)} disabled={redeeming === w._id} className={admin.btn}>
-                        {redeeming === w._id ? "Redeeming…" : "Redeem Reward"}
+                        {redeeming === w._id ? "Redeeming…" : "Redeem welcome appetizer"}
                       </button>
                     ) : w.reward === "redeemed" ? (
-                      <span className="text-sm font-semibold text-gray-800">Appetizer redeemed</span>
-                    ) : (
+                      <span className="text-sm font-semibold text-gray-800">Welcome appetizer redeemed</span>
+                    ) : w.birthdayReward === "none" ? (
                       <span className="text-gray-500">—</span>
-                    )}
+                    ) : null}
+                    <BirthdayReward
+                      guestId={w.guestId}
+                      name={`${w.firstName} ${w.lastName}`}
+                      status={w.birthdayReward}
+                      onRedeemed={(id) => setRows((rs) => rs.map((r) => (r.guestId === id ? { ...r, birthdayReward: "redeemed" } : r)))}
+                    />
                   </td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+        {historyFor && <VisitHistoryDialog walkIn={historyFor} onClose={() => setHistoryFor(null)} />}
         {truncated && (
           <p className="border-t border-gray-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
             Showing the most recent 5,000 check-ins. Narrow the date range to see older entries.

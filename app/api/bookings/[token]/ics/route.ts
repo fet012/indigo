@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
 import { hashToken } from "@/lib/tokens";
+import { venueConfig } from "@/lib/venue.config";
 import { createEvent, type DateArray } from "ics";
 
 const LAGOS_OFFSET_MS = 60 * 60 * 1000; // WAT = UTC+1, no DST
@@ -28,7 +29,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
     start,
     startInputType: "utc" as const,
     startOutputType: "utc" as const,
-    duration: { minutes: 120 },
+    duration: { minutes: venueConfig.booking.durationMinutes },
     title: `Dinner at Indigo by Fortys`,
     description: `Booking ${b.reference} · ${b.partySize} guests`,
     location: "33 Akerele Rd, Surulere, Lagos (Rooftop)",
@@ -42,7 +43,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
   return new NextResponse(value, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="indigo-${b.reference}.ics"`,
+      "Content-Disposition": `inline; filename="indigo-${b.reference}.ics"`,
     },
   });
 }

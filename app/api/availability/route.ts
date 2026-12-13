@@ -20,8 +20,10 @@ export async function GET(req: Request) {
 
   try {
     await dbConnect();
+    // A day staff have stopped is reported as fully booked (isFullyBooked), so the booking page
+    // shows its usual message. `remaining` stays the real seat count for the staff dialog.
     const { remaining, isFullyBooked } = await getDayCapacity(date);
-    const fitsParty = remaining >= partySize;
+    const fitsParty = !isFullyBooked && remaining >= partySize;
     const slots = slotTimesFor(date).map((time) => ({ time, available: fitsParty }));
     return NextResponse.json({ date, partySize, isFullyBooked, fitsParty, remaining, slots });
   } catch (error) {
