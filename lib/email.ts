@@ -1,4 +1,6 @@
 import { Resend } from "resend";
+import fs from "fs";
+import path from "path";
 import dbConnect from "@/lib/db";
 import Guest from "@/models/Guest";
 import { venueConfig } from "@/lib/venue.config";
@@ -67,6 +69,30 @@ function emailDocument(card: string, footer: string) {
 
 const SEND_TIMEOUT_MS = 8000;
 
+/**
+ * Append a line to email-errors.log in the app root (override with EMAIL_LOG_FILE).
+ * On the cPanel host console output doesn't reach a log staff can read, so sends are written
+ * here too. Never throws: on a read-only filesystem it falls back to console only.
+ */
+function writeEmailLog(line: string) {
+  const file = process.env.EMAIL_LOG_FILE || path.join(process.cwd(), "email-errors.log");
+  try {
+    fs.appendFileSync(file, `[${new Date().toISOString()}] ${line}\n`);
+  } catch (fsErr) {
+    console.error(`[email] could not write ${file}:`, fsErr);
+  }
+}
+
+/** Anything thrown (Error, Resend's { name, message, statusCode } object, string) as readable text with a stack. */
+function describeError(err: unknown) {
+  if (err instanceof Error) return `${err.name}: ${err.message}\n${err.stack ?? "(no stack)"}`;
+  try {
+    return `Non-Error thrown: ${JSON.stringify(err)}\n${new Error("captured here").stack}`;
+  } catch {
+    return `Non-Error thrown: ${String(err)}`;
+  }
+}
+
 type SendEmailOptions = {
   to: string;
   subject: string;
@@ -115,12 +141,19 @@ export async function sendEmail({ to, subject, html, kind }: SendEmailOptions): 
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`timed out after ${SEND_TIMEOUT_MS}ms`)), SEND_TIMEOUT_MS);
     });
-    const { error } = await Promise.race([send, timeout]).finally(() => clearTimeout(timer));
+    const { data, error } = await Promise.race([send, timeout]).finally(() => clearTimeout(timer));
     if (error) throw error;
+    // Logged too, so the file shows whether Resend accepted the email (look the id up in Resend → Emails).
+    writeEmailLog(`OK ${kind} "${subject}" to=${email} from=${JSON.stringify(from)} resendId=${data?.id}`);
     return "sent";
   } catch (err) {
     // Never throws: callers (and the guest) carry on. The email body and API key are never logged.
-    console.error(`[email] "${subject}" to ${email} failed:`, err);
+    const details = describeError(err);
+    console.error(`[email] "${subject}" to ${email} failed: ${details}`);
+    writeEmailLog(
+      `FAILED ${kind} "${subject}" to=${email} from=${JSON.stringify(process.env.EMAIL_FROM ?? "(unset)")} ` +
+        `apiKeySet=${Boolean(process.env.RESEND_API_KEY)}\n${details}`
+    );
     return "failed";
   }
 }

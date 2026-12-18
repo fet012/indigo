@@ -40,3 +40,6 @@ next-env.d.ts
 
 # Claude AI settings & skills
 .claude/
+
+# server email log (contains guest emails)
+email-errors.log
