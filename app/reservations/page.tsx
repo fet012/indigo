@@ -112,8 +112,16 @@ export default function BookingPage() {
     headingRef.current?.focus();
   }, [step]);
 
-  const today = lagosToday();
-  const maxDate = addDays(today, venueConfig.booking.maxWindowDays);
+  // Computed after mount, not during render: the page HTML is prerendered at build time, and
+  // React keeps the server's `min` attribute on hydration, so a render-time date goes stale.
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const refresh = () => setToday(lagosToday());
+    refresh();
+    const id = setInterval(refresh, 60_000); // roll over at midnight if the tab stays open
+    return () => clearInterval(id);
+  }, []);
+  const maxDate = today ? addDays(today, venueConfig.booking.maxWindowDays) : "";
 
   // A slot is bookable if it's free and respects the minimum notice period.
   const now = lagosNow();
@@ -241,9 +249,22 @@ export default function BookingPage() {
                 id="date"
                 type="date"
                 value={date}
-                min={today}
-                max={maxDate}
-                onChange={(e) => { setSlotNotice(""); setDate(e.target.value); loadSlots(e.target.value, partySize); }}
+                min={today || undefined}
+                max={maxDate || undefined}
+                onChange={(e) => {
+                  setSlotNotice("");
+                  const v = e.target.value;
+                  // `min`/`max` don't stop a typed date, so reject out-of-range ones here.
+                  const live = lagosToday();
+                  if (v && (v < live || v > addDays(live, venueConfig.booking.maxWindowDays))) {
+                    setSlotNotice(v < live
+                      ? "That date has passed. Please choose today or a later date."
+                      : `We take reservations up to ${venueConfig.booking.maxWindowDays} days ahead.`);
+                    setDate(""); setTime(""); loadSlots("", partySize);
+                    return;
+                  }
+                  setDate(v); loadSlots(v, partySize);
+                }}
                 className={fieldCls}
               />
             </div>
@@ -322,7 +343,7 @@ export default function BookingPage() {
             {slotsState === "ready" && time && (
               <>
                 <span className="font-semibold">{formatDate(date)} at {formatTime(time)}</span>
-                <span className="text-muted"> · {partyLabel} · tables are held for 2 hours</span>
+                <span className="text-muted"> · {partyLabel}</span>
               </>
             )}
           </div>
@@ -588,7 +609,7 @@ function HouseRulesDialog({ onClose }: { onClose: () => void }) {
   const rules: [string, string][] = [
     ["Grace period", "Your table is held for 30 minutes past your booking time. After that it may be given to other guests."],
     ["Dress code", "Smart casual."],
-    ["Cancellations", `Cancel or change online up to 24 hours before your booking. Within 24 hours, please call ${venueConfig.phone}.`],
+    ["Cancellations", `Please call ${venueConfig.phone}.`],
     ["Outside food & drink", "Not permitted."],
     ["Children", "Welcome, and must be supervised at all times."],
     ["Large parties", `For 7 or more guests, call ${venueConfig.phone}.`],

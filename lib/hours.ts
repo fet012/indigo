@@ -39,3 +39,27 @@ export function eventFor(isoDate: string): string | undefined {
 }
 
 export const isBookableTime = (isoDate: string, time: string) => slotTimesFor(isoDate).includes(time);
+
+// ---------- booking window (Lagos time: UTC+1, no DST) ----------
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+
+/** Today's date in Lagos as YYYY-MM-DD. */
+export const lagosTodayIso = (nowMs = Date.now()) => new Date(nowMs + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+
+const addDaysIso = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Online guests may book from today up to maxWindowDays ahead, and today only with minNoticeHours' notice. */
+export function isWithinBookingWindow(isoDate: string, time: string, nowMs = Date.now()) {
+  const today = lagosTodayIso(nowMs);
+  if (isoDate < today || isoDate > addDaysIso(today, venueConfig.booking.maxWindowDays)) return false;
+  if (isoDate === today) {
+    const now = new Date(nowMs + LAGOS_OFFSET_MS);
+    const earliest = now.getUTCHours() * 60 + now.getUTCMinutes() + venueConfig.booking.minNoticeHours * 60;
+    if (toMinutes(time) < earliest) return false;
+  }
+  return true;
+}

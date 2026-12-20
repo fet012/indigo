@@ -5,7 +5,7 @@ import { createBooking } from "@/lib/availability";
 import { createBookingSchema } from "@/lib/validators";
 import Booking from "@/models/Booking";
 import { sendConfirmationEmail } from "@/lib/email";
-import { isBookableTime } from "@/lib/hours";
+import { isBookableTime, isWithinBookingWindow } from "@/lib/hours";
 import { isIpRateLimited, isRateLimited, tooManyRequests } from "@/lib/rateLimit";
 
 // A real guest makes one booking, maybe a couple. Venue Wi-Fi / mobile carrier NAT can put
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   }
 
   // The form only offers valid times, but the API is public: enforce opening hours here too.
-  if (!isBookableTime(parsed.data.date, parsed.data.time)) {
+  if (!isBookableTime(parsed.data.date, parsed.data.time) || !isWithinBookingWindow(parsed.data.date, parsed.data.time)) {
     return NextResponse.json(
       { code: "VALIDATION_ERROR", message: "We're not taking reservations at that time. Please choose another." },
       { status: 400 }
