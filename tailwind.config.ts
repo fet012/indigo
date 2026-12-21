@@ -25,6 +25,11 @@ const config: Config = {
         surface: "#FFFFFF",
         line: "#E6DFD6",
         muted: "#5E5668",
+        // Links page ("/"): the bar at night. Deep indigo, lit plaster, backlit amber wood, marble.
+        night: "#160428",
+        plaster: "#EFE6D8",
+        brass: { 300: "#E8BF84", 500: "#D39A55" },
+        vein: "#B9AFC6",
       },
       fontFamily: {
         display: ["'Cormorant Garamond'", "serif"],

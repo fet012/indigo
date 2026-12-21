@@ -39,8 +39,25 @@ export const venueConfig = {
     byWeekday: {} as Record<string, string>, // e.g. friday: "Live Band Night"
   },
 
+  // Links page at "/". The menu is a separate static folder served by Apache (public_html/menu),
+  // not part of this app: link to it with a plain <a>, never add a /menu route here.
   links: {
-    menu: "/menu.pdf", // Update when you have the real link
+    menu: "/menu/",
+    reserve: "/reservations",
+    // Walk-in check-in. The links page shows this button only when opened with ?from=qr.
+    rewards: "/welcome?venue=indigo",
+    instagram: "https://instagram.com/indigobyfortys",
+    // Google review link. null hides the "Leave a review" button.
+    review: null as string | null,
     maps: "https://maps.google.com/?q=33+Akerele+Rd,+Surulere,+Lagos",
+  },
+
+  // Pop-up on the links page ("/" only), shown once per day per device.
+  artend: {
+    enabled: true,
+    label: "Coming soon to Indigo",
+    title: "ARTEND",
+    body: "Sip, paint and unwind. An evening of art and good drinks at Indigo by Fortys. Date to be announced.",
+    cta: "Continue to Indigo",
   },
 };
