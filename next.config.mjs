@@ -23,11 +23,6 @@ const nextConfig = {
     // shared Node hosting often can't provide. Keep files in public/images compressed by hand.
     unoptimized: true,
   },
-  // The booking flow lives at /reservations. Temporary (307) so "/" can become a
-  // homepage later without browsers having cached the redirect.
-  async redirects() {
-    return [{ source: "/", destination: "/reservations", permanent: false }];
-  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
