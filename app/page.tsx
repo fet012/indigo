@@ -82,10 +82,10 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           </div>
 
           <header className="mt-[68px] text-center">
-            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.375rem] font-semibold leading-tight text-plaster outline-none">
+            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.5rem] font-semibold leading-tight text-plaster outline-none focus-visible:ring-0">
               {venueConfig.name}
             </h1>
-            <p className="mx-auto mt-1 max-w-[18rem] text-[0.9375rem] leading-relaxed text-vein">
+            <p className="text-balance mx-auto mt-1 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
               Rooftop cocktails and dinner in Surulere, Lagos.
             </p>
           </header>
@@ -129,9 +129,9 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
             </ul>
 
             {!fromQr && (
-              <p className="mt-5 flex items-start justify-center gap-2 text-center text-sm leading-relaxed text-vein">
-                <QrIcon className="mt-0.5 h-4 w-4 shrink-0 text-brass-300" />
-                <span>Visiting us? Scan the QR code at the entrance to earn rewards.</span>
+              <p className="text-balance mx-auto mt-5 max-w-[19rem] text-center text-sm leading-relaxed text-vein">
+                <QrIcon className="mr-1.5 inline-block h-4 w-4 -translate-y-px align-middle text-brass-300" />
+                Visiting us? Scan the QR code at the entrance to earn rewards.
               </p>
             )}
           </nav>

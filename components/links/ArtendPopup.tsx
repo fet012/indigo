@@ -205,7 +205,7 @@ function Brushstroke() {
       focusable="false"
       viewBox="0 0 300 70"
       preserveAspectRatio="none"
-      className="pointer-events-none absolute -left-[12%] top-[58%] h-[0.62em] w-[124%] text-[3.75rem]"
+      className="pointer-events-none absolute -left-[5%] top-[60%] h-[0.7em] w-[110%] text-[3.75rem]"
     >
       <defs>
         <linearGradient id="artend-paint" x1="0" x2="1" y1="0" y2="0">
