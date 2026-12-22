@@ -9,7 +9,7 @@ import { venueConfig } from "@/lib/venue.config";
 import RewardsLink from "@/components/links/RewardsLink";
 import ArtendPopup from "@/components/links/ArtendPopup";
 import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, WifiIcon } from "@/components/links/icons";
-import { NIGHT_GLOW, PLASTER_TEXTURE } from "@/components/links/texture";
+import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
 
 const TITLE = "Indigo by Fortys | Rooftop bar in Surulere, Lagos";
 const DESCRIPTION =
@@ -35,14 +35,15 @@ export const metadata: Metadata = {
 const PAGE_ID = "links-page";
 const TITLE_ID = "links-title";
 
-// Every quiet link shares one shape; the rewards link is the one lit, brass button.
+// Every quiet link shares one shape; the rewards link is the one brass button. All fills are solid,
+// so the background pattern never shows through a button.
 const rowBase =
   "flex min-h-[58px] w-full items-center gap-4 rounded-2xl px-5 text-[0.9375rem] font-medium leading-snug";
 const quietRow =
-  `${rowBase} border border-plaster/[0.16] bg-plaster/[0.035] text-plaster transition-colors duration-150 ` +
-  "hover:border-brass-300/60 hover:bg-plaster/[0.07] [&>svg]:shrink-0 [&>svg]:text-brass-300";
+  `${rowBase} border border-plaster/[0.16] bg-night-raised text-plaster transition-colors duration-150 ` +
+  "hover:border-brass-300/60 hover:bg-night-lift [&>svg]:shrink-0 [&>svg]:text-brass-300";
 const primaryRow =
-  `${rowBase} bg-brass-500 font-semibold text-night shadow-[0_14px_34px_-16px_rgba(211,154,85,0.9)] ` +
+  `${rowBase} bg-brass-500 font-semibold text-night ` +
   "transition-colors duration-150 hover:bg-brass-300 [&>svg]:shrink-0";
 
 export default function LinksPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
@@ -54,9 +55,8 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
       <div
         id={PAGE_ID}
         className="relative isolate flex min-h-dvh flex-col bg-night text-plaster [&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night"
+        style={{ backgroundImage: ICON_PATTERN, backgroundSize: ICON_PATTERN_SIZE, backgroundRepeat: "repeat" }}
       >
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: NIGHT_GLOW }} />
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-[0.09] mix-blend-soft-light" style={{ backgroundImage: PLASTER_TEXTURE }} />
 
         <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-4 motion-safe:animate-fade-up sm:pt-12">
           {/* Cover, cut as an arch like the lit niches behind the bar. */}
@@ -82,7 +82,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           </div>
 
           <header className="mt-[68px] text-center">
-            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.5rem] font-semibold leading-tight text-plaster outline-none focus-visible:ring-0">
+            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.5rem] font-semibold leading-tight text-plaster outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
               {venueConfig.name}
             </h1>
             <p className="text-balance mx-auto mt-1 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
@@ -104,7 +104,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                 </a>
               </li>
               <li>
-                <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] text-plaster/60`}>
+                <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night text-plaster/60`}>
                   <WifiIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
                   <span>Connect to Wi-Fi</span>
                   <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
@@ -142,7 +142,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Indigo by Fortys on Instagram"
-              className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 text-brass-300 transition-colors hover:border-brass-300"
+              className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-colors hover:border-brass-300"
             >
               <InstagramIcon className="h-6 w-6" />
             </a>

@@ -26,7 +26,8 @@ const config: Config = {
         line: "#E6DFD6",
         muted: "#5E5668",
         // Links page ("/"): the bar at night. Deep indigo, lit plaster, backlit amber wood, marble.
-        night: "#160428",
+        // DEFAULT = page (same as indigo-950); raised = solid fills (buttons, pop-up card); lift = hover.
+        night: { DEFAULT: "#18012E", raised: "#21083A", lift: "#2A1046" },
         plaster: "#EFE6D8",
         brass: { 300: "#E8BF84", 500: "#D39A55" },
         vein: "#B9AFC6",

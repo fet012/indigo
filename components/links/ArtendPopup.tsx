@@ -6,7 +6,6 @@
 // Text and the on/off switch: venueConfig.artend.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon } from "@/components/links/icons";
-import { PLASTER_TEXTURE } from "@/components/links/texture";
 
 const SEEN_KEY = "indigo_artend_seen";
 const FADE_MS = 200;
@@ -127,7 +126,7 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
   return (
     <div
       className={
-        "fixed inset-0 z-50 flex items-center justify-center bg-[rgba(9,1,18,0.78)] p-4 " +
+        "fixed inset-0 z-50 flex items-center justify-center bg-[rgba(8,0,16,0.82)] p-4 " /* plain dark overlay */ +
         "transition-opacity duration-200 ease-out motion-reduce:transition-none " +
         "[&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night " +
         (visible ? "opacity-100" : "opacity-0")
@@ -145,13 +144,10 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
         className="relative w-full max-w-[22rem]"
       >
         <div
-          className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto bg-night text-center text-plaster shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8),0_0_70px_-25px_rgba(211,154,85,0.55)]"
+          className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto bg-night-raised text-center text-plaster"
           style={{ borderRadius: ARCH_RADIUS }}
         >
-          {/* plaster grain, backlight, and the niche's arched trim */}
-          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-soft-light" style={{ backgroundImage: PLASTER_TEXTURE }} />
-          <div aria-hidden className="pointer-events-none absolute inset-0"
-            style={{ background: "radial-gradient(75% 45% at 50% 30%, rgba(211,154,85,0.22), rgba(211,154,85,0) 75%)" }} />
+          {/* Solid indigo, a step lighter than the page. The niche's arched trim: */}
           <div aria-hidden className="pointer-events-none absolute inset-[9px] border border-brass-300/40" style={{ borderRadius: TRIM_RADIUS }} />
 
           <div className="relative px-7 pb-7 pt-[4.75rem] [@media(max-height:600px)]:pt-16">
