@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { venueConfig } from "@/lib/venue.config";
 import RewardsLink from "@/components/links/RewardsLink";
+import PhotosButton from "@/components/links/PhotosButton";
 import ArtendPopup from "@/components/links/ArtendPopup";
 import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, WifiIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
@@ -58,7 +59,12 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
         style={{ backgroundImage: ICON_PATTERN, backgroundSize: ICON_PATTERN_SIZE, backgroundRepeat: "repeat" }}
       >
 
-        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-4 motion-safe:animate-fade-up sm:pt-12">
+        {/* Top bar, placed like the header button on /reservations (SiteShell). */}
+        <div className="flex justify-end px-5 pb-1 pt-5 md:px-10 md:pt-8">
+          <PhotosButton />
+        </div>
+
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-3 motion-safe:animate-fade-up sm:pt-6">
           {/* Cover, cut as an arch like the lit niches behind the bar. */}
           <div className="relative">
             <div className="relative aspect-square overflow-hidden" style={{ borderRadius: "50% 50% 18px 18px / 50% 50% 18px 18px" }}>
