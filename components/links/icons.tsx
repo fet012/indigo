@@ -63,6 +63,20 @@ export const InstagramIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const TikTokIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M13.5 3.5v11.25a3.25 3.25 0 1 1-3.25-3.25" />
+    <path d="M13.5 3.5c.4 2.6 2.2 4.4 4.75 4.75" />
+  </Icon>
+);
+
+export const XIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 4h4.2l10.8 16h-4.2z" />
+    <path d="M19 4l-6.1 6.9M5 20l6.1-6.9" />
+  </Icon>
+);
+
 export const CloseIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M6 6l12 12M18 6 6 18" />

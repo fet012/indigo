@@ -10,7 +10,7 @@ import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
 import WifiConnect from "@/components/links/WifiConnect";
 import ArtendPopup from "@/components/links/ArtendPopup";
-import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, WifiIcon } from "@/components/links/icons";
+import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, TikTokIcon, WifiIcon, XIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
 
 const TITLE = "Indigo by Fortys | Rooftop bar in Surulere, Lagos";
@@ -51,6 +51,12 @@ const primaryRow =
 export default function LinksPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
   const fromQr = searchParams.from === "qr";
   const { links, artend } = venueConfig;
+  // Same style for every icon; any link left empty in venue.config is hidden.
+  const socials = [
+    { href: links.instagram, label: "Instagram", Icon: InstagramIcon },
+    { href: links.tiktok, label: "TikTok", Icon: TikTokIcon },
+    { href: links.x, label: "X", Icon: XIcon },
+  ].filter((s) => s.href.trim() !== "");
 
   return (
     <>
@@ -148,15 +154,23 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           </nav>
 
           <footer className="mt-auto flex flex-col items-center gap-4 pt-10">
-            <a
-              href={links.instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Indigo by Fortys on Instagram"
-              className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-colors hover:border-brass-300"
-            >
-              <InstagramIcon className="h-6 w-6" />
-            </a>
+            {socials.length > 0 && (
+              <ul className="flex items-center justify-center gap-3" aria-label="Indigo by Fortys on social media">
+                {socials.map(({ href, label, Icon }) => (
+                  <li key={label}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Indigo by Fortys on ${label}`}
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-colors hover:border-brass-300"
+                    >
+                      <Icon className="h-6 w-6" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
             <Link href="/privacy" className="inline-flex min-h-[44px] items-center rounded-md px-2 text-sm text-vein underline-offset-4 hover:text-plaster hover:underline">
               Privacy
             </Link>

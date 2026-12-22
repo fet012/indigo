@@ -46,7 +46,10 @@ export const venueConfig = {
     reserve: "/reservations",
     // Walk-in check-in. The links page shows this button only when opened with ?from=qr.
     rewards: "/welcome?venue=indigo",
+    // Social icons on the links page. An empty string hides that icon.
     instagram: "https://instagram.com/indigobyfortys",
+    tiktok: "https://www.tiktok.com/@indigobyfortys",
+    x: "https://x.com/indigobyfortys",
     // Google review link. null hides the "Leave a review" button.
     review: null as string | null,
     maps: "https://maps.google.com/?q=33+Akerele+Rd,+Surulere,+Lagos",
