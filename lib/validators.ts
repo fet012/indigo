@@ -9,7 +9,7 @@ import { venueConfig } from "./venue.config";
 const HTML_TAG = /<\s*[a-z!/?]/i;
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
-const text = (max: number, label: string) =>
+export const text = (max: number, label: string) =>
   z
     .string()
     .trim()
@@ -17,7 +17,7 @@ const text = (max: number, label: string) =>
     .refine((s) => !HTML_TAG.test(s), `${label} can't contain HTML`)
     .refine((s) => !CONTROL_CHARS.test(s), `${label} contains invalid characters`);
 
-const requiredText = (max: number, label: string) => text(max, label).refine((s) => s.length > 0, `${label} is required`);
+export const requiredText = (max: number, label: string) => text(max, label).refine((s) => s.length > 0, `${label} is required`);
 
 const emailField = (message: string) => z.string().trim().toLowerCase().max(254, message).email(message);
 
@@ -79,4 +79,20 @@ export const staffBookingSchema = z.object({
     specialRequests: text(500, "Special requests").optional(),
   }),
   sendConfirmation: z.boolean().default(true),
+});
+
+// Wi-Fi sign-up on the links page (?from=qr). Separate from walk-ins: never creates a visit or
+// touches the welcome reward. Phone is normalised with lib/phone.ts in the route.
+export const wifiSignupSchema = z.object({
+  firstName: requiredText(60, "First name"),
+  email: emailField("Please enter a valid email address"),
+  phoneCountry: z.string().length(2, "Please select a country code"),
+  phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
+  consent: z.literal(true, { message: "Please accept the privacy policy to continue" }),
+  marketing: z.boolean().default(false),
+});
+
+// Returning device: a Wi-Fi token or a walk-in token (same 32-char format), no form fields.
+export const wifiTokenSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invalid token"),
 });

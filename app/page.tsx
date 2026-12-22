@@ -8,6 +8,7 @@ import Link from "next/link";
 import { venueConfig } from "@/lib/venue.config";
 import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
+import WifiConnect from "@/components/links/WifiConnect";
 import ArtendPopup from "@/components/links/ArtendPopup";
 import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, WifiIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
@@ -110,13 +111,17 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                 </a>
               </li>
               <li>
-                <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night text-plaster/60`}>
-                  <WifiIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
-                  <span>Connect to Wi-Fi</span>
-                  <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
-                    Coming soon
-                  </span>
-                </div>
+                {fromQr ? (
+                  <WifiConnect className={quietRow} pageId={PAGE_ID} />
+                ) : (
+                  <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night text-plaster/60`}>
+                    <WifiIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
+                    <span>Connect to Wi-Fi</span>
+                    <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
+                      Available at Indigo
+                    </span>
+                  </div>
+                )}
               </li>
               <li>
                 <Link href={links.reserve} className={quietRow}>

@@ -5,9 +5,10 @@ import type { Session } from "@/lib/auth";
 import type { AdminBooking } from "@/lib/adminBookings";
 import ReservationsPanel from "@/components/admin/ReservationsPanel";
 import WalkInsPanel from "@/components/admin/WalkInsPanel";
+import WifiPanel from "@/components/admin/WifiPanel";
 import { admin } from "@/lib/adminUi";
 
-type View = "reservations" | "walkins";
+type View = "reservations" | "walkins" | "wifi";
 
 export default function AdminDashboard({
   user,
@@ -53,6 +54,10 @@ export default function AdminDashboard({
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
             Walk-ins
           </button>
+          <button onClick={() => selectView("wifi")} className={admin.navItem(view === "wifi")}>
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.5 16a5 5 0 017 0M12 19.5h.01" /></svg>
+            Wi-Fi
+          </button>
         </nav>
         <div className="mt-auto border-t border-gray-200 p-4">
           <div className="mb-2 px-4 py-2">
@@ -77,6 +82,9 @@ export default function AdminDashboard({
           </div>
           <div hidden={view !== "walkins"}>
             <WalkInsPanel />
+          </div>
+          <div hidden={view !== "wifi"}>
+            <WifiPanel />
           </div>
         </div>
       </main>

@@ -1,0 +1,226 @@
+"use client";
+// components/links/WifiConnect.tsx — "Connect to Wi-Fi" on the links page, QR version only.
+// Opens a sheet: a recognised device (Wi-Fi token, or the walk-in token from /welcome) skips
+// straight to the network details; otherwise a short form (POST /api/wifi). Fully separate from
+// the welcome appetizer: no walk-in, no visit, no reward. The walk-in token is only read here.
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import Sheet from "@/components/links/Sheet";
+import PhoneInput from "@/components/PhoneInput";
+import { WifiIcon } from "@/components/links/icons";
+import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
+import { labelCls, fieldCls, btnPrimary, errorTextCls } from "@/lib/ui";
+
+const WIFI_TOKEN_KEY = "indigo_wifi_token";
+const WALKIN_TOKEN_KEY = "indigo_walkin_token"; // set by components/WalkInForm.tsx; never changed here
+
+type Wifi = { name: string; password: string } | null;
+type Stage = "checking" | "form" | "done";
+
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode: form next time */ } };
+const drop = (k: string) => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
+
+async function postWifi(body: object) {
+  const res = await fetch("/api/wifi", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+export default function WifiConnect({ className, pageId }: { className: string; pageId: string }) {
+  const [open, setOpen] = useState(false);
+  const [stage, setStage] = useState<Stage>("checking");
+  const [wifi, setWifi] = useState<Wifi>(null);
+  const close = useCallback(() => setOpen(false), []);
+
+  // On open: try a remembered device first (Wi-Fi token, then walk-in token). No visit is logged.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      setStage("checking");
+      for (const key of [WIFI_TOKEN_KEY, WALKIN_TOKEN_KEY]) {
+        const token = read(key);
+        if (!token) continue;
+        try {
+          const r = await postWifi({ token });
+          if (cancelled) return;
+          if (r.ok) {
+            setWifi(r.data.wifi ?? null);
+            setStage("done");
+            return;
+          }
+          if (r.status === 401 && key === WIFI_TOKEN_KEY) drop(WIFI_TOKEN_KEY);
+        } catch {
+          /* offline: fall through to the form */
+        }
+      }
+      if (!cancelled) setStage("form");
+    })();
+    return () => { cancelled = true; };
+  }, [open]);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        <WifiIcon />
+        <span>Connect to Wi-Fi</span>
+      </button>
+
+      <Sheet
+        open={open}
+        onClose={close}
+        labelledBy="wifi-title"
+        pageId={pageId}
+        panelClassName="bg-porcelain text-ink"
+        closeClassName="text-indigo-900 hover:bg-cream"
+      >
+        <div className="px-6 pb-8 pt-6">
+          <h2 id="wifi-title" className="pr-12 font-display text-[1.75rem] font-semibold leading-tight text-indigo-950">
+            Connect to Wi-Fi
+          </h2>
+          {stage === "checking" && <p className="mt-4 text-[0.9375rem] text-muted" role="status">One moment…</p>}
+          {stage === "form" && (
+            <WifiForm
+              onDone={(token, details) => {
+                save(WIFI_TOKEN_KEY, token);
+                setWifi(details);
+                setStage("done");
+              }}
+            />
+          )}
+          {stage === "done" && <WifiDetails wifi={wifi} />}
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+function WifiForm({ onDone }: { onDone: (token: string, wifi: Wifi) => void }) {
+  const [firstName, setFirstName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState<string>(DEFAULT_PHONE_COUNTRY);
+  const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!firstName.trim()) return setError("Please enter your first name.");
+    if (!normalizePhone(phoneCountry, phone)) return setError("Please enter a valid phone number.");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Please enter a valid email address.");
+    if (!consent) return setError("Please accept the privacy policy to continue.");
+
+    setSubmitting(true);
+    try {
+      const r = await postWifi({ firstName, email, phoneCountry, phone, consent, marketing });
+      if (r.ok && r.data.deviceToken) onDone(r.data.deviceToken, r.data.wifi ?? null);
+      else setError(r.data.message || "Something went wrong. Please try again.");
+    } catch {
+      setError("You seem to be offline. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-2">
+      <p className="text-[0.9375rem] leading-relaxed text-muted">A few details and you&apos;re online.</p>
+
+      <div className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="wifi-first" className={labelCls}>First name</label>
+          <input id="wifi-first" autoComplete="given-name" maxLength={60} value={firstName}
+            onChange={(e) => setFirstName(e.target.value)} className={fieldCls} />
+        </div>
+        <div>
+          <label htmlFor="wifi-phone" className={labelCls}>Phone</label>
+          <PhoneInput id="wifi-phone" country={phoneCountry} phone={phone}
+            onCountryChange={setPhoneCountry} onPhoneChange={setPhone} />
+        </div>
+        <div>
+          <label htmlFor="wifi-email" className={labelCls}>Email</label>
+          <input id="wifi-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email}
+            onChange={(e) => setEmail(e.target.value)} className={fieldCls} />
+        </div>
+
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-[0.9375rem] leading-snug text-ink">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500" />
+          <span>
+            I agree to the{" "}
+            <Link href="/privacy" target="_blank" className="font-semibold text-indigo-500 underline underline-offset-2">privacy policy</Link>.
+          </span>
+        </label>
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-[0.9375rem] leading-snug text-ink">
+          <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500" />
+          <span>Send me news about events and offers at Indigo (optional).</span>
+        </label>
+      </div>
+
+      {error && <p role="alert" className={errorTextCls}>{error}</p>}
+
+      <button type="submit" disabled={submitting} className={`${btnPrimary} mt-6 w-full`}>
+        {submitting ? "Connecting…" : "Get Wi-Fi details"}
+      </button>
+    </form>
+  );
+}
+
+function WifiDetails({ wifi }: { wifi: Wifi }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  if (!wifi) {
+    return <p className="mt-4 text-[0.9375rem] leading-relaxed text-ink">Please ask our staff for the Wi-Fi details.</p>;
+  }
+
+  async function copy() {
+    if (!wifi) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(wifi.password);
+      ok = true;
+    } catch {
+      // Older browsers / insecure context: copy through a temporary text field.
+      const ta = document.createElement("textarea");
+      ta.value = wifi.password;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      ta.remove();
+    }
+    if (ok) {
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 2500);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <p className={labelCls}>Network</p>
+      <p className="break-all rounded-input border border-line bg-cream px-4 py-3 text-lg font-semibold text-indigo-950">{wifi.name}</p>
+      <button type="button" onClick={copy} className={`${btnPrimary} mt-4 w-full`}>
+        {copied ? "Copied" : "Copy password"}
+      </button>
+      <p aria-live="polite" className="sr-only">{copied ? "Password copied" : ""}</p>
+      <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted">
+        Open Wi-Fi settings, choose the network and paste.
+      </p>
+    </div>
+  );
+}
