@@ -9,6 +9,7 @@ import { venueConfig } from "@/lib/venue.config";
 import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
 import WifiConnect from "@/components/links/WifiConnect";
+import UpcomingEvents from "@/components/links/UpcomingEvents";
 import ArtendPopup from "@/components/links/ArtendPopup";
 import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, TikTokIcon, WifiIcon, XIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
@@ -150,6 +151,9 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
               </p>
             )}
           </nav>
+
+          {/* Flyers from /events/events.json (Apache static folder, outside this app). */}
+          <UpcomingEvents pageId={PAGE_ID} />
 
           <footer className="mt-auto flex flex-col items-center gap-4 pt-10">
             {socials.length > 0 && (

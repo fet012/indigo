@@ -3,7 +3,9 @@
 // Bottom sheet on phones, centred on wider screens. Focus moves in and is trapped, the page
 // behind is inert and doesn't scroll, Escape / tapping outside / the X close it, and focus
 // returns to the button that opened it. Plain dark overlay, soft fade (off for reduced motion).
+// Rendered into <body> (portal), outside the page wrapper that is made inert.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/links/icons";
 
 type Props = {
@@ -73,7 +75,7 @@ export default function Sheet({ open, onClose, labelledBy, pageId, panelClassNam
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className={
         "fixed inset-0 z-50 flex items-end justify-center bg-[rgba(8,0,16,0.82)] sm:items-center sm:p-4 " +
@@ -103,6 +105,7 @@ export default function Sheet({ open, onClose, labelledBy, pageId, panelClassNam
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
