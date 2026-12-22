@@ -1,7 +1,20 @@
-/* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
+import { Cormorant_Garamond, Montserrat, Pinyon_Script } from "next/font/google";
 import "./globals.css";
 import { appUrl } from "@/lib/unsubscribe";
+
+// Self-hosted at build time (next/font): served from our own domain, so the CSP (style-src/font-src
+// 'self') allows them. A Google Fonts <link> is blocked by that CSP. Tailwind's font-display /
+// font-sans / font-script read these variables (tailwind.config.ts).
+const display = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-display",
+  display: "swap",
+});
+const sans = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
+const script = Pinyon_Script({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap" });
 
 const TITLE = "Reserve your table | Indigo by Fortys";
 const DESCRIPTION =
@@ -38,15 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Montserrat:wght@400;500;600&family=Pinyon+Script&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${script.variable}`}>
       <body className="min-h-screen flex flex-col">
         {children}
       </body>

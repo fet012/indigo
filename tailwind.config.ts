@@ -32,9 +32,10 @@ const config: Config = {
         vein: "#B9AFC6",
       },
       fontFamily: {
-        display: ["'Cormorant Garamond'", "serif"],
-        sans: ["'Montserrat'", "sans-serif"],
-        script: ["'Pinyon Script'", "cursive"],
+        // Variables set by next/font in app/layout.tsx.
+        display: ["var(--font-display)", "'Cormorant Garamond'", "serif"],
+        sans: ["var(--font-sans)", "'Montserrat'", "sans-serif"],
+        script: ["var(--font-script)", "'Pinyon Script'", "cursive"],
         // Staff dashboard: the device's own UI font (Segoe UI on Windows, Roboto on Android, etc.).
         admin: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "Arial", "sans-serif"],
       },
