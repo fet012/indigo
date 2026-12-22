@@ -1,5 +1,5 @@
 "use client";
-// components/links/RewardsLink.tsx — "Start earning rewards" on the links page (only rendered for ?from=qr).
+// components/links/RewardsLink.tsx — "Get your free appetizer" on the links page (only rendered for ?from=qr).
 // A device that has checked in before (walk-in token in localStorage) sees "Welcome back, check in".
 // This only reads the token: the visit is logged by /welcome, never here. A plain <a>, so Next
 // never prefetches /welcome.
@@ -23,7 +23,14 @@ export default function RewardsLink({ href, className }: { href: string; classNa
   return (
     <a href={href} className={className}>
       <GiftIcon />
-      <span>{returning ? "Welcome back, check in" : "Start earning rewards"}</span>
+      {returning ? (
+        <span>Welcome back, check in</span>
+      ) : (
+        <span className="flex flex-col">
+          <span>Get your free appetizer</span>
+          <span className="text-[0.8125rem] font-medium text-night/80">New here? It takes 30 seconds.</span>
+        </span>
+      )}
     </a>
   );
 }

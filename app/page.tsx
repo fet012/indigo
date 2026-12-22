@@ -86,7 +86,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
               {venueConfig.name}
             </h1>
             <p className="text-balance mx-auto mt-1 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
-              Rooftop cocktails and dinner in Surulere, Lagos.
+              Indigo Restaurant &amp; Cocktail Lounge
             </p>
           </header>
 
