@@ -135,14 +135,12 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                   <span>Reserve a table</span>
                 </Link>
               </li>
-              {links.review && (
-                <li>
-                  <a href={links.review} target="_blank" rel="noopener noreferrer" className={quietRow}>
-                    <StarIcon />
-                    <span>Leave a review</span>
-                  </a>
-                </li>
-              )}
+              <li>
+                <Link href={links.review} className={quietRow}>
+                  <StarIcon />
+                  <span>Leave a review</span>
+                </Link>
+              </li>
             </ul>
 
             {!fromQr && (
