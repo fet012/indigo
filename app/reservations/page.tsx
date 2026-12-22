@@ -239,8 +239,11 @@ export default function BookingPage() {
 
           <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
             <div>
-              <label htmlFor="restaurant" className={labelCls}>Restaurant</label>
-              <input id="restaurant" readOnly value="Indigo Restaurant & Cocktail Lounge" className={`${fieldCls} cursor-default`} />
+              {/* Fixed value, shown as text (not an input) so the full name wraps on narrow screens. */}
+              <span id="restaurant-label" className={labelCls}>Restaurant</span>
+              <p aria-labelledby="restaurant-label" className={`${fieldCls} flex cursor-default items-center py-3 leading-snug`}>
+                Indigo Restaurant &amp; Cocktail Lounge
+              </p>
             </div>
 
             <div>

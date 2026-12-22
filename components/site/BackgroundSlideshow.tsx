@@ -59,7 +59,9 @@ export default function BackgroundSlideshow({ photos, intervalMs = 3000, paused 
           type="button"
           onClick={() => setUserPaused((p) => !p)}
           aria-label={userPaused ? "Play background photos" : "Pause background photos"}
-          className="fixed bottom-4 left-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/60"
+          // absolute (not fixed): sits in SiteShell's bottom padding at the end of the page,
+          // so it never floats over the form or its Continue button while scrolling.
+          className="absolute bottom-4 left-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/60"
         >
           {userPaused ? (
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.14v13.72a1 1 0 001.52.85l10.6-6.86a1 1 0 000-1.7L9.52 4.29A1 1 0 008 5.14z" /></svg>
