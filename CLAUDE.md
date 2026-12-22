@@ -5,11 +5,20 @@
 - MongoDB + Mongoose (Atlas)
 - Tailwind CSS
 - Resend (email)
-- Deployed on Vercel (with future cPanel migration)
+- Hosted on cPanel as a Node.js app (`output: "standalone"`); cron jobs are cPanel crons.
+- Fonts are self-hosted with `next/font` (`app/layout.tsx`); a Google Fonts `<link>` would be blocked by the CSP.
 
 ## Existing Structure
-- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm). `/` redirects here
-  (307, in `next.config.mjs`) until a homepage exists.
+- `app/page.tsx` — links page at `/` (no redirect). Arched cover (`public/links/cover.jpg`), logo
+  (`public/links/logo.jpg`), then rewards / menu / Wi-Fi (coming soon) / reserve / review, Instagram, privacy.
+  Links live in `venueConfig.links`; `links.review: null` hides the review button.
+  - Rewards button (`/welcome?venue=indigo`) only with `?from=qr`; label "Welcome back, check in" if
+    `indigo_walkin_token` is in localStorage. The page never logs a visit and never prefetches /welcome.
+  - `/menu/` is a static folder served by Apache (public_html/menu), outside this app: plain `<a>`,
+    **never add a /menu route**.
+  - ARTEND pop-up (`components/links/ArtendPopup.tsx`): only on `/`, once per day per device
+    (`indigo_artend_seen` = phone's local date). Text + on/off: `venueConfig.artend`.
+- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
 - `app/api/bookings/route.ts` — POST creates a reservation via `createBooking()` in `lib/availability.ts`.
 - `app/api/availability/route.ts` — GET returns `{ isFullyBooked, fitsParty, remaining, slots }`.
 - `models/Booking.ts`, `models/Guest.ts`, `models/BookingDayLock.ts`
