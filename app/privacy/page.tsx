@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           <p>
             This policy explains how {venueConfig.name} (&ldquo;Indigo&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;), part of
             the Fortys Group, located at {venueConfig.address}, collects and uses your personal data when you reserve a
-            table or check in at our venue.
+            table, check in at our venue, use our guest Wi-Fi or leave a review.
           </p>
         </Section>
 
@@ -30,6 +30,15 @@ export default function PrivacyPage() {
             <li>Your name, phone number and email address.</li>
             <li>Details you choose to share, such as your birthday (day and month only), occasion, dietary notes and special requests.</li>
             <li>The dates of your reservations and visits.</li>
+            <li>
+              If you sign up for our guest Wi-Fi: your first name, phone number and email address, the time you signed
+              up, whether you asked to hear about events and offers, and a random code saved on your device so you
+              don&apos;t have to sign up again.
+            </li>
+            <li>
+              If you leave a review: your name, your star ratings and comments, and a phone number or email address only
+              if you choose to give one.
+            </li>
           </ul>
         </Section>
 
@@ -37,6 +46,11 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-5 space-y-1">
             <li>To manage your reservation and contact you about it.</li>
             <li>To recognise returning guests and improve your experience.</li>
+            <li>To give you access to our guest Wi-Fi. A Wi-Fi sign-up is not a check-in and does not count as a visit.</li>
+            <li>
+              To read your review and improve our food, service and venue. Reviews are seen only by our team and are never
+              published. If you leave contact details, we may use them to reply to you about your review.
+            </li>
             <li>With your consent, to tell you about events, offers and news from Indigo, and to send you birthday messages.</li>
           </ul>
         </Section>

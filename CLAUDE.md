@@ -9,11 +9,16 @@
 - Fonts are self-hosted with `next/font` (`app/layout.tsx`); a Google Fonts `<link>` would be blocked by the CSP.
 
 ## Existing Structure
-- `app/page.tsx` — links page at `/` (no redirect). Arched cover (`public/links/cover.jpg`), logo
-  (`public/links/logo.jpg`), then rewards / menu / Wi-Fi (coming soon) / reserve / review, Instagram, privacy.
-  Links live in `venueConfig.links`; `links.review: null` hides the review button.
-  - Rewards button (`/welcome?venue=indigo`) only with `?from=qr`; label "Welcome back, check in" if
-    `indigo_walkin_token` is in localStorage. The page never logs a visit and never prefetches /welcome.
+- `app/page.tsx` — links page at `/` (no redirect). "QR version" = `/?from=qr`, "normal version" = `/`.
+  Solid indigo (`night` #18012E) + faint icon pattern (`components/links/pattern.ts`); no gradients/glows.
+  Links live in `venueConfig.links` (empty social URL hides that icon). Button order (documented in the file):
+  - Normal: View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table, Leave a review,
+    then "Visiting us? Scan the QR code at the entrance to earn rewards."
+  - QR: Get your free appetizer ("Welcome back, check in" if `indigo_walkin_token` is in localStorage),
+    View menu, Connect to Wi-Fi, Reserve a table, Leave a review.
+  - Both: Upcoming events, social icons (Instagram, TikTok, X), Privacy.
+  - The page never logs a visit and never prefetches /welcome.
+  - Modals use `components/links/Sheet.tsx` (portal to body, focus trap, page wrapper inert).
   - `/menu/` is a static folder served by Apache (public_html/menu), outside this app: plain `<a>`,
     **never add a /menu route**.
   - ARTEND pop-up (`components/links/ArtendPopup.tsx`): only on `/`, once per day per device
@@ -114,6 +119,31 @@
   `public/images/appetizer.jpg`, absolute URL via `APP_URL`). Duplicate check-ins don't resend it.
 - Staff redeem from the Walk-ins tab → `PATCH /api/admin/walkins/[id]/redeem`, which pushes to
   `Guest.rewardsClaimed` only if no `welcome_appetizer` claim exists (one per guest). Helper: `lib/rewards.ts`.
+
+## Feature: Guest Wi-Fi (links page, QR version)
+- `components/links/WifiConnect.tsx` → `POST /api/wifi`. Form: first name, phone, email, required privacy
+  consent (`consentAt` + `privacyVersion`), separate optional marketing opt-in. Saved to `models/WifiSignup.ts` only.
+- **Fully separate from walk-ins and the appetizer**: never creates a WalkIn/Guest, never logs a visit,
+  never affects reward eligibility. Do not link it to Guest.
+- Device token (32 chars) in localStorage `indigo_wifi_token`, SHA-256 stored on `WifiSignup.deviceToken`.
+  A valid Wi-Fi **or** walk-in token (`Guest.deviceToken`, read only) skips the form; nothing is written.
+- `WIFI_NAME` / `WIFI_PASSWORD` env vars, read at request time, returned only by the API after success.
+  Missing → the sheet says "Please ask our staff". Rate limit 30/10 min per IP.
+- Admin "Wi-Fi" tab (`components/admin/WifiPanel.tsx`, `GET /api/admin/wifi`, `?format=csv`).
+
+## Feature: Private reviews
+- `/review` (noindex, disallowed in robots) → `POST /api/reviews` → `models/Review.ts`. Overall rating required,
+  food/service/atmosphere optional, message ≤ 1000, optional phone or email. Honeypot `website`; 5/10 min per IP.
+- Reviews are staff-only. If `venueConfig.links.googleReview` is set, the thank-you screen offers it to
+  everyone, whatever their rating (no rating-gated review requests).
+- Admin "Reviews" tab (`components/admin/ReviewsPanel.tsx`): newest first, average, star filter, read/unread
+  (`PATCH /api/admin/reviews/[id]`), CSV (`GET /api/admin/reviews?stars=&format=csv`).
+
+## Feature: Upcoming events (links page)
+- `components/links/UpcomingEvents.tsx` fetches `/events/events.json` in the browser with no caching.
+  `/events` is a static folder in public_html served by Apache, like `/menu`: **never add an /events route
+  or a public/events folder**. Format: `[{"title":"","date":"YYYY-MM-DD","image":"/events/flyer.jpg","link":""}]`
+  (date and link optional). Past dates hidden (Lagos). Missing/empty/invalid → "Nothing on the calendar yet."
 
 ## Feature: Thank-you email
 - `sendThankYouEmail()` (`kind: "marketing"`), fired without awaiting from `PATCH /api/admin/bookings/[id]`
