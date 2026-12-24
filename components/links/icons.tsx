@@ -40,6 +40,13 @@ export const CalendarIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const BagIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 8h14l-1 12.5H6L5 8Z" />
+    <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+  </Icon>
+);
+
 export const StarIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" />

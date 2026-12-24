@@ -1,9 +1,9 @@
 // app/page.tsx — links page at "/": cover, profile, and the venue's main links.
 // Button order (keep it):
 //   Normal (/):        View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table,
-//                      Leave a review, then the "Visiting us? Scan the QR code…" line.
+//                      Leave a review, Merch (disabled, "Coming soon"), then the "Visiting us?…" line.
 //   QR (/?from=qr):    Get your free appetizer / Welcome back, check in, View menu, Connect to Wi-Fi,
-//                      Reserve a table, Leave a review.
+//                      Reserve a table, Leave a review, Merch (disabled, "Coming soon").
 //   Both, after that:  Upcoming events, social icons, Privacy.
 // The rewards button (walk-in check-in) only appears for ?from=qr, i.e. the QR code at the entrance.
 // The menu (/menu/) is a static folder served by Apache, outside this app: plain <a>, never a route.
@@ -17,7 +17,7 @@ import PhotosButton from "@/components/links/PhotosButton";
 import WifiConnect from "@/components/links/WifiConnect";
 import UpcomingEvents from "@/components/links/UpcomingEvents";
 import ArtendPopup from "@/components/links/ArtendPopup";
-import { CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, TikTokIcon, WifiIcon, XIcon } from "@/components/links/icons";
+import { BagIcon, CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, TikTokIcon, WifiIcon, XIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
 
 const TITLE = "Indigo by Fortys | Rooftop bar in Surulere, Lagos";
@@ -147,6 +147,18 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                   <StarIcon />
                   <span>Leave a review</span>
                 </Link>
+              </li>
+              <li>
+                <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night py-3 text-plaster/60`}>
+                  <BagIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
+                  <span className="flex flex-col">
+                    <span>Indigo by Fortys merch</span>
+                    <span className="text-[0.8125rem] font-normal text-vein/80">Bring a little Indigo home.</span>
+                  </span>
+                  <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
+                    Coming soon
+                  </span>
+                </div>
               </li>
             </ul>
 

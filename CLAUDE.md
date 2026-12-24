@@ -13,9 +13,10 @@
   Solid indigo (`night` #18012E) + faint icon pattern (`components/links/pattern.ts`); no gradients/glows.
   Links live in `venueConfig.links` (empty social URL hides that icon). Button order (documented in the file):
   - Normal: View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table, Leave a review,
+    Indigo by Fortys merch (disabled, "Coming soon"),
     then "Visiting us? Scan the QR code at the entrance to earn rewards."
   - QR: Get your free appetizer ("Welcome back, check in" if `indigo_walkin_token` is in localStorage),
-    View menu, Connect to Wi-Fi, Reserve a table, Leave a review.
+    View menu, Connect to Wi-Fi, Reserve a table, Leave a review, Indigo by Fortys merch (disabled, "Coming soon").
   - Both: Upcoming events, social icons (Instagram, TikTok, X), Privacy.
   - The page never logs a visit and never prefetches /welcome.
   - Modals use `components/links/Sheet.tsx` (portal to body, focus trap, page wrapper inert).
