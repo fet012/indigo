@@ -1,8 +1,9 @@
 "use client";
-// components/links/Sheet.tsx — modal sheet for the links page (Wi-Fi form, event flyers).
+// components/links/Sheet.tsx — modal sheet (Wi-Fi form, event flyers, booking house rules).
 // Bottom sheet on phones, centred on wider screens. Focus moves in and is trapped, the page
 // behind is inert and doesn't scroll, Escape / tapping outside / the X close it, and focus
-// returns to the button that opened it. Plain dark overlay, soft fade (off for reduced motion).
+// returns to the button that opened it. Slides up on phones, settles in on wider screens, and leaves
+// faster than it arrives (fade only for reduced motion).
 // Rendered into <body> (portal), outside the page wrapper that is made inert.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,16 +16,31 @@ type Props = {
   labelledBy: string;
   /** id of the page wrapper made inert while open */
   pageId: string;
+  /** focus ring colours: "night" (default) for dark panels, "porcelain" for light ones */
+  tone?: "night" | "porcelain";
   panelClassName?: string;
   closeClassName?: string;
   children: React.ReactNode;
 };
 
+const EXIT_MS = 180;
+const RING = {
+  night: "[&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night ",
+  porcelain: "[&_*:focus-visible]:ring-indigo-500 [&_*:focus-visible]:ring-offset-porcelain ",
+};
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-export default function Sheet({ open, onClose, labelledBy, pageId, panelClassName = "", closeClassName = "", children }: Props) {
+export default function Sheet({ open, onClose, labelledBy, pageId, tone = "night", panelClassName = "", closeClassName = "", children }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  // Stays mounted for the exit transition after `open` turns false.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  useEffect(() => {
+    if (open || !mounted) return;
+    const t = window.setTimeout(() => setMounted(false), EXIT_MS);
+    return () => window.clearTimeout(t);
+  }, [open, mounted]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -73,15 +89,15 @@ export default function Sheet({ open, onClose, labelledBy, pageId, panelClassNam
     };
   }, [open, pageId]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return createPortal(
     <div
       className={
         "fixed inset-0 z-50 flex items-end justify-center bg-[rgba(8,0,16,0.82)] sm:items-center sm:p-4 " +
-        "transition-opacity duration-200 ease-out motion-reduce:transition-none " +
-        "[&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night " +
-        (visible ? "opacity-100" : "opacity-0")
+        "transition-opacity ease-out " +
+        RING[tone] +
+        (visible ? "opacity-100 duration-200" : "pointer-events-none opacity-0 duration-150")
       }
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -93,7 +109,9 @@ export default function Sheet({ open, onClose, labelledBy, pageId, panelClassNam
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[24px] outline-none sm:max-w-md sm:rounded-[24px] ${panelClassName}`}
+        className={`relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[24px] outline-none transition-transform motion-reduce:transition-none sm:max-w-md sm:rounded-[24px] ${
+          visible ? "duration-[420ms] ease-settle" : "translate-y-full duration-150 ease-in motion-reduce:translate-y-0 sm:translate-y-3"
+        } ${panelClassName}`}
       >
         <button
           type="button"

@@ -18,14 +18,14 @@ type Props = {
 export default function PhoneInput({ country, phone, onCountryChange, onPhoneChange, invalid, id, describedBy }: Props) {
   const options = useMemo(() => countryOptions(), []);
   const dial = isSupportedCountry(country) ? dialCode(country) : "";
-  const border = invalid ? "border-red-600" : "border-line";
+  const border = invalid ? "border-red-600" : "border-edge";
 
   return (
     <div className="flex gap-2">
       <div className="relative shrink-0 rounded-input focus-within:ring-2 focus-within:ring-indigo-500/20">
         <div
           aria-hidden
-          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-input border bg-cream pl-3 pr-2.5 text-base text-ink ${border}`}
+          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-input border bg-white pl-3 pr-2.5 text-base text-ink ${border}`}
         >
           <span className="text-lg leading-none">{flagEmoji(country)}</span>
           <span className="tabular-nums">{dial}</span>
@@ -56,7 +56,7 @@ export default function PhoneInput({ country, phone, onCountryChange, onPhoneCha
         onChange={(e) => onPhoneChange(e.target.value)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`block min-h-[52px] w-full min-w-0 rounded-input border bg-cream px-4 text-base text-ink placeholder:text-muted outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${border}`}
+        className={`block min-h-[52px] w-full min-w-0 rounded-input border bg-white px-4 text-base text-ink placeholder:text-muted outline-none transition-colors duration-150 hover:border-muted/60 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${border}`}
       />
     </div>
   );

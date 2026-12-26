@@ -8,7 +8,7 @@
 // The rewards button (walk-in check-in) only appears for ?from=qr, i.e. the QR code at the entrance.
 // The menu (/menu/) is a static folder served by Apache, outside this app: plain <a>, never a route.
 // Links and the ARTEND pop-up text live in lib/venue.config.ts.
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { venueConfig } from "@/lib/venue.config";
@@ -41,6 +41,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE.url] },
 };
 
+// Browser bars match the page.
+export const viewport: Viewport = { themeColor: "#18012E" };
+
 const PAGE_ID = "links-page";
 const TITLE_ID = "links-title";
 
@@ -49,11 +52,14 @@ const TITLE_ID = "links-title";
 const rowBase =
   "flex min-h-[58px] w-full items-center gap-4 rounded-2xl px-5 text-[0.9375rem] font-medium leading-snug";
 const quietRow =
-  `${rowBase} border border-plaster/[0.16] bg-night-raised text-plaster transition-colors duration-150 ` +
+  `${rowBase} border border-plaster/[0.16] bg-night-raised text-plaster transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] ` +
   "hover:border-brass-300/60 hover:bg-night-lift [&>svg]:shrink-0 [&>svg]:text-brass-300";
 const primaryRow =
   `${rowBase} bg-brass-500 font-semibold text-night ` +
-  "transition-colors duration-150 hover:bg-brass-300 [&>svg]:shrink-0";
+  "transition-[background-color,transform] duration-150 hover:bg-brass-300 active:scale-[0.985] [&>svg]:shrink-0";
+// Not available here (Wi-Fi on the normal version) or not yet (merch).
+const idleRow = `${rowBase} cursor-default border border-dashed border-plaster/20 bg-night py-2.5 text-plaster/70`;
+const note = "text-[0.8125rem] font-normal text-vein";
 
 export default function LinksPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
   const fromQr = searchParams.from === "qr";
@@ -78,7 +84,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           <PhotosButton />
         </div>
 
-        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-3 motion-safe:animate-fade-up sm:pt-6">
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-3 sm:pt-6">
           {/* Cover, cut as an arch like the lit niches behind the bar. */}
           <div className="relative">
             <div className="relative aspect-square overflow-hidden" style={{ borderRadius: "50% 50% 18px 18px / 50% 50% 18px 18px" }}>
@@ -89,10 +95,10 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                 height={810}
                 priority
                 sizes="(min-width: 440px) 408px, calc(100vw - 32px)"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover motion-safe:animate-lights-on"
               />
               <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-night/85 to-transparent" />
-              <div aria-hidden className="pointer-events-none absolute inset-[7px] border border-brass-300/35"
+              <div aria-hidden className="pointer-events-none absolute inset-[7px] border border-brass-300/45 motion-safe:animate-trim-rise"
                 style={{ borderRadius: "50% 50% 12px 12px / 50% 50% 12px 12px" }} />
             </div>
 
@@ -101,16 +107,16 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
             </div>
           </div>
 
-          <header className="mt-[68px] text-center">
-            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.5rem] font-semibold leading-tight text-plaster outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
+          <header className="mt-[68px] text-center motion-safe:animate-fade-up motion-safe:[animation-duration:600ms]">
+            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.75rem] font-semibold leading-[1.1] tracking-[-0.01em] text-plaster outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
               {venueConfig.name}
             </h1>
-            <p className="text-balance mx-auto mt-1 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
+            <p className="text-balance mx-auto mt-2 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
               Indigo Restaurant &amp; Cocktail Lounge
             </p>
           </header>
 
-          <nav aria-label="Indigo links" className="mt-8">
+          <nav aria-label="Indigo links" className="mt-8 motion-safe:animate-fade-up motion-safe:[animation-delay:90ms] motion-safe:[animation-duration:600ms]">
             <ul className="flex flex-col gap-3">
               {fromQr && (
                 <li>
@@ -127,11 +133,11 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                 {fromQr ? (
                   <WifiConnect className={quietRow} pageId={PAGE_ID} />
                 ) : (
-                  <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night text-plaster/60`}>
-                    <WifiIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
-                    <span>Connect to Wi-Fi</span>
-                    <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
-                      Available at Indigo
+                  <div aria-disabled="true" className={idleRow}>
+                    <WifiIcon className="h-[22px] w-[22px] shrink-0 text-vein/70" />
+                    <span className="flex flex-col">
+                      <span>Connect to Wi-Fi</span>
+                      <span className={note}>Available at Indigo</span>
                     </span>
                   </div>
                 )}
@@ -143,20 +149,20 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                 </Link>
               </li>
               <li>
-                <Link href={links.review} className={quietRow}>
+                <a href={links.review} target="_blank" rel="noopener noreferrer" className={quietRow}>
                   <StarIcon />
                   <span>Leave a review</span>
-                </Link>
+                </a>
               </li>
               <li>
-                <div aria-disabled="true" className={`${rowBase} cursor-default border border-dashed border-plaster/[0.14] bg-night py-3 text-plaster/60`}>
-                  <BagIcon className="h-[22px] w-[22px] shrink-0 text-vein/60" />
-                  <span className="flex flex-col">
-                    <span>Indigo by Fortys merch</span>
-                    <span className="text-[0.8125rem] font-normal text-vein/80">Bring a little Indigo home.</span>
-                  </span>
-                  <span className="ml-auto shrink-0 rounded-full border border-vein/40 px-2.5 py-0.5 text-xs font-medium text-vein">
-                    Coming soon
+                <div aria-disabled="true" className={idleRow}>
+                  <BagIcon className="h-[22px] w-[22px] shrink-0 text-vein/70" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span>Indigo by Fortys merch</span>
+                      <span className="text-[0.8125rem] text-brass-300">Coming soon</span>
+                    </span>
+                    <span className={note}>Bring a little Indigo home.</span>
                   </span>
                 </div>
               </li>
@@ -183,7 +189,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Indigo by Fortys on ${label}`}
-                      className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-colors hover:border-brass-300"
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-[border-color,background-color,transform] duration-150 hover:border-brass-300 hover:bg-night-lift active:scale-95"
                     >
                       <Icon className="h-6 w-6" />
                     </a>

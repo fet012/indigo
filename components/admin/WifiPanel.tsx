@@ -2,6 +2,7 @@
 // components/admin/WifiPanel.tsx — "Wi-Fi" tab: guest Wi-Fi sign-ups from the links page,
 // newest first, with search and CSV export. Separate from walk-ins (not visits).
 import { useCallback, useEffect, useState } from "react";
+import SkeletonRows from "@/components/admin/SkeletonRows";
 import { admin } from "@/lib/adminUi";
 
 type Signup = { _id: string; firstName: string; phone: string; email: string; marketingOptIn: boolean; createdAt: string };
@@ -61,11 +62,12 @@ export default function WifiPanel() {
             </tr>
           </thead>
           <tbody>
+            {loading && rows.length === 0 && <SkeletonRows cols={4} label="Loading…" />}
             {!loading && rows.length === 0 && (
               <tr><td colSpan={4} className={`${admin.td} text-center font-semibold text-gray-800`}>No Wi-Fi sign-ups yet.</td></tr>
             )}
             {rows.map((r) => (
-              <tr key={r._id} className="border-b border-gray-100 last:border-0">
+              <tr key={r._id} className="border-b border-gray-200 transition-colors last:border-0 hover:bg-gray-50">
                 <td className={`${admin.td} whitespace-nowrap font-semibold text-gray-900`}>{when(r.createdAt)}</td>
                 <td className={`${admin.td} font-bold text-gray-950`}>{r.firstName}</td>
                 <td className={admin.td}>
@@ -77,7 +79,7 @@ export default function WifiPanel() {
             ))}
           </tbody>
         </table>
-        {loading && <p className="p-4 text-sm font-semibold text-gray-800">Loading…</p>}
+        {loading && rows.length > 0 && <p className="p-4 text-sm font-semibold text-gray-800">Loading…</p>}
       </div>
     </div>
   );

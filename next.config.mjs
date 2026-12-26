@@ -23,6 +23,10 @@ const nextConfig = {
     // shared Node hosting often can't provide. Keep files in public/images compressed by hand.
     unoptimized: true,
   },
+  async redirects() {
+    // The old review form is gone: saved links go to Google (same URL as venueConfig.links.review).
+    return [{ source: "/review", destination: "https://g.page/r/CeBx8hJqK79sEAE/review", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

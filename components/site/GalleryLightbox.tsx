@@ -47,6 +47,8 @@ export default function GalleryLightbox({ photos, open, onClose }: Props) {
 
   if (!open) return null;
   const current = photos[index];
+  // Load only the photo on show and its two neighbours.
+  const near = (i: number) => [0, 1, photos.length - 1].includes((i - index + photos.length) % photos.length);
 
   return (
     <div
@@ -54,7 +56,7 @@ export default function GalleryLightbox({ photos, open, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label="Photos of Indigo"
-      className="fixed inset-0 z-[100] flex flex-col bg-black/95 motion-safe:animate-fade-up"
+      className="fixed inset-0 z-[100] flex flex-col bg-[#0B0016] motion-safe:animate-fade-in"
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touchX.current === null) return;
@@ -79,15 +81,16 @@ export default function GalleryLightbox({ photos, open, onClose }: Props) {
       </div>
 
       <div className="relative flex-1 mx-4 md:mx-24">
-        {photos.map((p, i) => (
+        {photos.map((p, i) => near(i) && (
           <Image
             key={p.src}
             src={p.src}
             alt={i === index ? p.alt : ""}
             aria-hidden={i !== index}
             fill
+            loading="eager"
             sizes="(max-width: 768px) 100vw, 80vw"
-            className={`object-contain transition-opacity duration-300 ${i === index ? "opacity-100" : "opacity-0"}`}
+            className={`object-contain transition-[opacity,transform] duration-500 ease-settle motion-reduce:transition-opacity ${i === index ? "opacity-100" : "scale-[1.02] opacity-0"}`}
           />
         ))}
       </div>

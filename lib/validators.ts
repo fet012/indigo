@@ -96,19 +96,3 @@ export const wifiSignupSchema = z.object({
 export const wifiTokenSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invalid token"),
 });
-
-// Private guest review (/review). Ratings are whole stars 1–5; only the overall one is required.
-// `contact` is an optional phone or email (checked in the route). `website` is a honeypot.
-const stars = (label: string) =>
-  z.number({ message: `Please choose ${label}` }).int().min(1, `Please choose ${label}`).max(5);
-
-export const reviewSchema = z.object({
-  name: requiredText(60, "Name"),
-  rating: stars("an overall rating"),
-  food: stars("a food rating").optional(),
-  service: stars("a service rating").optional(),
-  atmosphere: stars("an atmosphere rating").optional(),
-  message: text(1000, "Message").optional(),
-  contact: text(120, "Phone or email").optional(),
-  website: z.string().max(200).optional(),
-});

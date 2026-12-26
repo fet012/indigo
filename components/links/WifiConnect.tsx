@@ -77,6 +77,7 @@ export default function WifiConnect({ className, pageId }: { className: string; 
         onClose={close}
         labelledBy="wifi-title"
         pageId={pageId}
+        tone="porcelain"
         panelClassName="bg-porcelain text-ink"
         closeClassName="text-indigo-900 hover:bg-cream"
       >
@@ -84,7 +85,7 @@ export default function WifiConnect({ className, pageId }: { className: string; 
           <h2 id="wifi-title" className="pr-12 font-display text-[1.75rem] font-semibold leading-tight text-indigo-950">
             Connect to Wi-Fi
           </h2>
-          {stage === "checking" && <p className="mt-4 text-[0.9375rem] text-muted" role="status">One moment…</p>}
+          {stage === "checking" && <p className="mt-4 pb-6 text-[0.9375rem] text-muted" role="status">One moment…</p>}
           {stage === "form" && (
             <WifiForm
               onDone={(token, details) => {
@@ -132,7 +133,7 @@ function WifiForm({ onDone }: { onDone: (token: string, wifi: Wifi) => void }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-2">
+    <form onSubmit={submit} noValidate className="mt-2 motion-safe:animate-fade-in">
       <p className="text-[0.9375rem] leading-relaxed text-muted">A few details and you&apos;re online.</p>
 
       <div className="mt-5 space-y-4">
@@ -211,10 +212,16 @@ function WifiDetails({ wifi }: { wifi: Wifi }) {
   }
 
   return (
-    <div className="mt-4">
-      <p className={labelCls}>Network</p>
-      <p className="break-all rounded-input border border-line bg-cream px-4 py-3 text-lg font-semibold text-indigo-950">{wifi.name}</p>
-      <button type="button" onClick={copy} className={`${btnPrimary} mt-4 w-full`}>
+    <div className="mt-5 motion-safe:animate-fade-up">
+      <p className="text-sm text-muted">Network</p>
+      <p className="mt-0.5 break-all text-2xl font-semibold tracking-tight text-indigo-950">{wifi.name}</p>
+      <button type="button" onClick={copy} className={`${btnPrimary} mt-6 w-full`}>
+        {copied && (
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1}
+              className="motion-safe:animate-draw motion-safe:[animation-duration:260ms]" />
+          </svg>
+        )}
         {copied ? "Copied" : "Copy password"}
       </button>
       <p aria-live="polite" className="sr-only">{copied ? "Password copied" : ""}</p>

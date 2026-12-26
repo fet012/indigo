@@ -14,7 +14,7 @@ export default function PhotosButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-plaster/25 bg-night-raised px-4 text-sm font-medium text-plaster transition-colors hover:border-brass-300 hover:bg-night-lift md:px-5 md:text-base"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-plaster/25 bg-night-raised px-4 text-sm font-medium text-plaster transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] hover:border-brass-300 hover:bg-night-lift md:px-5 md:text-base"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24" aria-hidden>
           <rect x="3" y="4" width="18" height="16" rx="2" />

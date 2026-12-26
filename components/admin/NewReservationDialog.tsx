@@ -92,14 +92,14 @@ export default function NewReservationDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto ${admin.scrim} p-4`} onClick={onClose}>
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-res-title"
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className={`${admin.card} my-8 w-full max-w-xl p-5 font-admin text-black`}
+        className={`${admin.card} ${admin.dialog} my-8 w-full max-w-xl p-5 font-admin text-black`}
       >
         <div className="flex items-center justify-between">
           <h2 id="new-res-title" className="text-xl font-bold">New reservation</h2>
@@ -157,7 +157,7 @@ export default function NewReservationDialog({
         </div>
 
         <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={f.sendConfirmation} onChange={(e) => set("sendConfirmation", e.target.checked)} className="h-4 w-4" />
+          <input type="checkbox" checked={f.sendConfirmation} onChange={(e) => set("sendConfirmation", e.target.checked)} className="h-5 w-5 accent-[#4C01A0]" />
           Email the guest a confirmation
         </label>
 

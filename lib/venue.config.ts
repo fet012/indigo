@@ -50,10 +50,9 @@ export const venueConfig = {
     instagram: "https://instagram.com/indigobyfortys",
     tiktok: "https://www.tiktok.com/@indigobyfortys",
     x: "https://x.com/indigobyfortys",
-    // Private review form (staff-only reviews). Shown on both versions of the links page.
-    review: "/review",
-    // Public Google review link, offered to everyone on the /review thank-you screen. null hides it.
-    googleReview: null as string | null,
+    // Google review page. "Leave a review" opens it; old /review links redirect to the same
+    // address in next.config.mjs, so change both together.
+    review: "https://g.page/r/CeBx8hJqK79sEAE/review",
     maps: "https://maps.google.com/?q=33+Akerele+Rd,+Surulere,+Lagos",
   },
 

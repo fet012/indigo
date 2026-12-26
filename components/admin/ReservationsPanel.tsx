@@ -6,14 +6,15 @@ import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
 import NewReservationDialog from "@/components/admin/NewReservationDialog";
+import SkeletonRows from "@/components/admin/SkeletonRows";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 const STATUSES = [
-  { value: "confirmed", label: "Confirmed", cls: "text-green-800" },
-  { value: "seated", label: "Seated", cls: "text-blue-800" },
-  { value: "completed", label: "Completed", cls: "text-black" },
-  { value: "no_show", label: "No show", cls: "text-amber-800" },
-  { value: "cancelled", label: "Cancelled", cls: "text-red-800" },
+  { value: "confirmed", label: "Confirmed", cls: "border-green-300 bg-green-50 text-green-900" },
+  { value: "seated", label: "Seated", cls: "border-blue-300 bg-blue-50 text-blue-900" },
+  { value: "completed", label: "Completed", cls: "border-gray-300 bg-gray-100 text-gray-950" },
+  { value: "no_show", label: "No show", cls: "border-amber-300 bg-amber-50 text-amber-900" },
+  { value: "cancelled", label: "Cancelled", cls: "border-red-300 bg-red-50 text-red-900" },
 ];
 
 const addDays = (iso: string, n: number) => {
@@ -29,6 +30,12 @@ const fmtTime = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
+
+const Arrow = ({ d }: { d: string }) => (
+  <svg className="h-5 w-4" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden>
+    <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+  </svg>
+);
 
 type Closure = { date: string; closed: boolean; closedBy?: string; closedAt?: string };
 
@@ -213,7 +220,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
       </div>
 
       {/* HEADER */}
-      <div className="mb-8 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+      <div className="mb-6 flex flex-col justify-between gap-4 2xl:flex-row 2xl:items-center">
         <div>
           <h2 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h2>
           <p className={admin.sub}>
@@ -227,10 +234,10 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
             <button onClick={() => setSearch("")} className={admin.btnOutline}>Clear search</button>
           ) : (
             <>
-              <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day">‹</button>
+              <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day"><Arrow d="M15 19l-7-7 7-7" /></button>
               <button onClick={() => setDate(today)} disabled={date === today} className={admin.btnOutline}>Today</button>
-              <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day">›</button>
-              <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm">
+              <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day"><Arrow d="M9 5l7 7-7 7" /></button>
+              <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2">
                 <span className="text-sm font-semibold text-gray-900">Date:</span>
                 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="cursor-pointer border-none bg-transparent text-sm font-semibold text-gray-950 outline-none" aria-label="Pick a date" />
               </div>
@@ -239,7 +246,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
           )}
           <a href="/api/admin/export" className={admin.btnOutline}>
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-            Export Excel
+            Export data
           </a>
           {!inSearch && (
             <button
@@ -247,8 +254,8 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
               disabled={!closure || toggling}
               className={
                 closure?.closed
-                  ? "inline-flex items-center justify-center gap-2 rounded-lg border border-green-700 bg-white px-3 py-2.5 text-sm font-semibold text-green-800 shadow-sm transition hover:bg-green-50 disabled:opacity-50"
-                  : "inline-flex items-center justify-center gap-2 rounded-lg border border-red-700 bg-white px-3 py-2.5 text-sm font-semibold text-red-800 shadow-sm transition hover:bg-red-50 disabled:opacity-50"
+                  ? "inline-flex items-center justify-center gap-2 rounded-lg border border-green-700 bg-white px-3 py-2.5 text-sm font-semibold text-green-800 transition-colors hover:bg-green-50 disabled:opacity-50"
+                  : "inline-flex items-center justify-center gap-2 rounded-lg border border-red-700 bg-white px-3 py-2.5 text-sm font-semibold text-red-800 transition-colors hover:bg-red-50 disabled:opacity-50"
               }
             >
               {toggling ? "Saving…" : closure?.closed ? "Reopen online bookings" : "Stop online bookings"}
@@ -277,19 +284,19 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
         </div>
       )}
 
-      {notice && <p role="status" className="mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
+      {notice && <p role="status" key={notice} className="motion-safe:animate-fade-up mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
 
       {/* STATS */}
       {!inSearch && (
-        <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
           {[
             { label: "Total Bookings", value: active.length },
             { label: "Expected Covers", value: covers },
             { label: `Seats Left (of ${capacity})`, value: closure?.closed ? "Stopped" : capacityUsed >= capacity ? "Full" : capacity - capacityUsed },
             { label: "Cancelled", value: list.length - active.length },
           ].map((st) => (
-            <div key={st.label} className={`${admin.card} p-6`}>
+            <div key={st.label} className={`${admin.card} p-4 md:p-5`}>
               <p className={admin.statLabel}>{st.label}</p>
               <p className={admin.statValue}>{bookings ? st.value : "–"}</p>
             </div>
@@ -312,18 +319,18 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
             </thead>
             <tbody className="divide-y divide-gray-200 text-sm">
               {inSearch && searching && results === null ? (
-                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">Searching…</td></tr>
+                <SkeletonRows cols={5} label="Searching…" />
               ) : !inSearch && error && !bookings ? (
                 <tr><td colSpan={5} className="p-8 text-center font-semibold text-red-700">{error}</td></tr>
               ) : !inSearch && !bookings ? (
-                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">Loading reservations…</td></tr>
+                <SkeletonRows cols={5} label="Loading reservations…" />
               ) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">
                   {inSearch ? "No reservations match that phone, reference or email." : "No reservations found for this date."}
                 </td></tr>
               ) : (
                 rows.map((b) => (
-                  <tr key={b._id} className={`transition hover:bg-gray-50 ${b.status === "cancelled" ? "bg-gray-50" : ""}`}>
+                  <tr key={b._id} className={`transition-colors hover:bg-gray-50 ${b.status === "cancelled" ? "bg-gray-50" : ""}`}>
                     <td className={`${admin.td} whitespace-nowrap`}>
                       <p className="text-[15px] font-bold text-gray-950">{fmtTime(b.time)}</p>
                       {inSearch && (
@@ -359,7 +366,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
                     </td>
                     <td className={`${admin.td} hidden max-w-[260px] lg:table-cell`}>
                       {b.specialRequests || b.dietary ? (
-                        <p className="inline-block rounded bg-indigo-50 px-2 py-1 text-sm font-semibold text-[#2D014F]">
+                        <p className="inline-block rounded bg-[#F1EAFA] px-2 py-1 text-sm font-semibold text-[#2D014F]">
                           {[b.dietary?.join(", "), b.specialRequests].filter(Boolean).join(" · ")}
                         </p>
                       ) : (
@@ -370,7 +377,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
                       <select
                         value={b.status}
                         onChange={(e) => updateStatus(b._id, e.target.value)}
-                        className={`cursor-pointer rounded-lg border border-gray-300 bg-white p-2 text-sm font-bold outline-none focus:ring-2 focus:ring-[#4C01A0] ${STATUSES.find((st) => st.value === b.status)?.cls ?? ""}`}
+                        className={`min-h-[40px] w-[6.75rem] cursor-pointer rounded-lg border px-1.5 md:w-auto md:px-2 text-sm font-bold outline-none transition-colors duration-200 focus:ring-2 focus:ring-[#4C01A0] ${STATUSES.find((st) => st.value === b.status)?.cls ?? ""}`}
                         aria-label={`Status for ${b.guest.firstName} ${b.guest.lastName}`}
                       >
                         {STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}

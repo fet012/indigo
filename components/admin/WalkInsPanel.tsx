@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
 import { admin } from "@/lib/adminUi";
+import SkeletonRows from "@/components/admin/SkeletonRows";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 type WalkInRow = {
@@ -62,13 +63,13 @@ function VisitHistoryDialog({ walkIn, onClose }: { walkIn: WalkInRow; onClose: (
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex items-center justify-center ${admin.scrim} p-4`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="visit-history-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-xl bg-white shadow-xl"
+        className={`flex max-h-[85vh] w-full max-w-md flex-col rounded-xl bg-white ${admin.dialog}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5">
           <div>
@@ -216,16 +217,16 @@ export default function WalkInsPanel() {
         </div>
       </div>
 
-      <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
           { label: "Check-ins", value: stats?.total },
           { label: "Unique guests", value: stats?.uniqueGuests },
           { label: "New guests", value: stats?.newGuests },
           { label: "Returning guests", value: stats?.returningGuests },
         ].map((st) => (
-          <div key={st.label} className={`${admin.card} p-5`}>
+          <div key={st.label} className={`${admin.card} p-4 md:p-5`}>
             <p className={admin.statLabel}>{st.label}</p>
-            <p className={admin.statValue}>{loading ? "–" : st.value ?? 0}</p>
+            <p className={admin.statValue}>{stats ? st.value ?? 0 : "–"}</p>
           </div>
         ))}
       </div>
@@ -243,14 +244,14 @@ export default function WalkInsPanel() {
           </thead>
           <tbody className="divide-y divide-gray-200">
             {loading ? (
-              <tr><td colSpan={5} className="p-6 text-center font-semibold text-gray-900">Loading walk-ins…</td></tr>
+              <SkeletonRows cols={5} label="Loading walk-ins…" />
             ) : error ? (
               <tr><td colSpan={5} className="p-6 text-center font-semibold text-red-700">{error}</td></tr>
             ) : rows.length === 0 ? (
               <tr><td colSpan={5} className="p-6 text-center font-semibold text-gray-900">No walk-ins match these filters.</td></tr>
             ) : (
               rows.map((w) => (
-                <tr key={w._id} className="hover:bg-gray-50">
+                <tr key={w._id} className="transition-colors hover:bg-gray-50">
                   <td className={`${admin.td} whitespace-nowrap`}>
                     <p className="text-[15px] font-bold text-gray-950">{fmtTime(w.createdAt)}</p>
                     <p className="text-sm font-semibold text-gray-900">{fmtDate(w.createdAt)}</p>

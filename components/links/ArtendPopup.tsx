@@ -9,6 +9,8 @@ import { CloseIcon } from "@/components/links/icons";
 
 const SEEN_KEY = "indigo_artend_seen";
 const FADE_MS = 200;
+// Lets the cover sign light up first; the pop-up then arrives over a page that's been seen.
+const OPEN_DELAY_MS = 900;
 // Arch-topped poster, like the bar's lit niches. Horizontal radius 50%; the fixed vertical radius
 // keeps the curve close to a semicircle at the card's widths (288–352px).
 const ARCH_RADIUS = "50% 50% 18px 18px / 168px 168px 18px 18px";
@@ -57,9 +59,20 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
   // Decide after mount (localStorage is client-only), so it never flashes during server render.
   useEffect(() => {
     if (seenToday()) return;
-    const active = document.activeElement;
-    returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
-    setOpen(true);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let timer = 0;
+    const show = () => {
+      // The guest is already in a sheet or the gallery: wait rather than cover it.
+      if (document.querySelector('[aria-modal="true"]')) {
+        timer = window.setTimeout(show, 1000);
+        return;
+      }
+      const active = document.activeElement;
+      returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      setOpen(true);
+    };
+    timer = window.setTimeout(show, reduce ? 0 : OPEN_DELAY_MS);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const close = useCallback(() => {
@@ -141,7 +154,10 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
         aria-modal="true"
         aria-labelledby="artend-title"
         aria-describedby="artend-body"
-        className="relative w-full max-w-[22rem]"
+        className={
+          "relative w-full max-w-[22rem] transition-transform motion-reduce:transition-none " +
+          (visible ? "duration-[560ms] ease-settle" : "translate-y-5 duration-200 ease-in motion-reduce:translate-y-0")
+        }
       >
         <div
           className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto bg-night-raised text-center text-plaster"
@@ -171,7 +187,7 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
               ref={ctaRef}
               type="button"
               onClick={close}
-              className="mt-7 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-brass-500 px-6 text-[0.9375rem] font-semibold text-night transition-colors duration-150 hover:bg-brass-300"
+              className="mt-7 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-brass-500 px-6 text-[0.9375rem] font-semibold text-night transition-[background-color,transform] duration-150 hover:bg-brass-300 active:scale-[0.98]"
             >
               {cta}
             </button>
@@ -201,7 +217,7 @@ function Brushstroke() {
       focusable="false"
       viewBox="0 0 300 70"
       preserveAspectRatio="none"
-      className="pointer-events-none absolute -left-[5%] top-[60%] h-[0.7em] w-[110%] text-[3.75rem]"
+      className="pointer-events-none absolute -left-[5%] top-[60%] h-[0.7em] w-[110%] text-[3.75rem] motion-safe:animate-paint-on motion-safe:[animation-delay:420ms]"
     >
       <defs>
         <linearGradient id="artend-paint" x1="0" x2="1" y1="0" y2="0">

@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { btnPrimary, btnText } from "@/lib/ui";
+import { btnPrimary, btnText, cardCls, headingCls } from "@/lib/ui";
 
-const card = "w-full max-w-[34rem] rounded-[1.5rem] bg-porcelain p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.35)] sm:p-10 motion-safe:animate-fade-up";
-const h1 = "font-display text-[2rem] font-semibold leading-tight text-indigo-950 md:text-[2.5rem]";
-const body = "mt-3 text-[0.9375rem] leading-relaxed text-muted";
+const card = `${cardCls} max-w-[34rem] text-center motion-safe:animate-fade-up`;
+const h1 = headingCls;
+const body = "text-pretty mt-3 text-[0.9375rem] leading-relaxed text-muted";
 
 type State = "confirm" | "unsubscribed" | "resubscribed";
 
@@ -43,7 +43,7 @@ export default function UnsubscribeForm({ token, email }: { token: string; email
     }
   }
 
-  const who = <span className="break-all font-medium text-ink">{email}</span>;
+  const who = <span className="font-medium text-ink [overflow-wrap:anywhere]">{email}</span>;
 
   return (
     <section className={card} aria-live="polite">

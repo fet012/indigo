@@ -1,7 +1,16 @@
 // components/ManageBookingClient.tsx
 "use client";
 
+import SiteShell from "@/components/site/SiteShell";
+import { btnPrimary, cardCls, headingCls } from "@/lib/ui";
 import { venueConfig } from "@/lib/venue.config";
+
+const formatDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const formatTime = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
 
 export default function ManageBookingClient({ booking, guest }: any) {
   const status = booking.status;
@@ -10,46 +19,45 @@ export default function ManageBookingClient({ booking, guest }: any) {
   const waLink = `https://wa.me/${venueConfig.whatsapp}?text=${encodeURIComponent(waText)}`;
   const waDisplay = venueConfig.phone.replace(/^(\d{4})(\d{3})(\d{4})$/, "$1 $2 $3");
 
+  const cancelled = status === "cancelled";
+  const guestName = [guest.title, guest.firstName, guest.lastName].filter(Boolean).join(" ");
+  const rows: [string, React.ReactNode][] = [
+    ["Time", formatTime(booking.time)],
+    ["Party", `${booking.partySize} ${booking.partySize === 1 ? "guest" : "guests"}`],
+    ["Name", guestName],
+    ["Reference", <span key="ref" className="select-all font-mono font-semibold tracking-wide text-indigo-900">{booking.reference}</span>],
+  ];
+  if (booking.specialRequests) rows.push(["Requests", booking.specialRequests]);
+
   return (
-    <main className="min-h-screen bg-cream py-12 px-4 flex justify-center items-start">
-      <div className="bg-surface rounded-card shadow-soft w-full max-w-lg overflow-hidden border border-line">
-        <div className="bg-signature-gradient p-8 text-white">
-          <p className="text-lavender-300 text-xs uppercase tracking-widest mb-1">Booking Reference</p>
-          <h1 className="font-mono text-3xl font-bold">{booking.reference}</h1>
-          {status === "cancelled" && <p className="mt-3 bg-red-500/30 px-3 py-1 rounded inline-block text-sm">Cancelled</p>}
-        </div>
+    <SiteShell>
+      <section className={`${cardCls} max-w-[34rem] motion-safe:animate-fade-up`} aria-labelledby="manage-heading">
+        <p className={`text-[0.9375rem] font-medium ${cancelled ? "text-red-700" : "text-muted"}`}>
+          {cancelled ? "This booking has been cancelled." : "Your reservation"}
+        </p>
+        <h1 id="manage-heading" className={`${headingCls} mt-1 ${cancelled ? "line-through decoration-1" : ""}`}>{formatDate(booking.date)}</h1>
 
-        <div className="p-8">
-          <div className="grid grid-cols-2 gap-6 mb-8 text-sm">
-            <div><p className="text-muted text-xs uppercase">Date</p><p className="font-medium">{booking.date}</p></div>
-            <div><p className="text-muted text-xs uppercase">Time</p><p className="font-medium">{booking.time}</p></div>
-            <div><p className="text-muted text-xs uppercase">Guests</p><p className="font-medium">{booking.partySize}</p></div>
-            <div><p className="text-muted text-xs uppercase">Name</p><p className="font-medium">{guest.title} {guest.firstName} {guest.lastName}</p></div>
-          </div>
-
-          {booking.specialRequests && (
-            <div className="bg-cream p-4 rounded-input mb-8">
-              <p className="text-xs uppercase text-muted mb-1">Special Requests</p>
-              <p className="text-sm">{booking.specialRequests}</p>
+        <dl className="mt-6 divide-y divide-line border-y border-line text-[0.9375rem]">
+          {rows.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3">
+              <dt className="text-muted">{label}</dt>
+              <dd className="min-w-0 break-words text-ink">{value}</dd>
             </div>
-          )}
+          ))}
+        </dl>
 
-          {status !== "cancelled" ? (
-            <div className="rounded-input bg-cream p-5 text-center">
-              <p className="text-sm text-ink">
-                To cancel your reservation, please reach out to customer service on WhatsApp:{" "}
-                <span className="font-medium">{waDisplay}</span>
-              </p>
-              <a href={waLink} target="_blank" rel="noopener noreferrer"
-                className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-indigo-500 px-6 font-medium text-white transition-colors hover:bg-indigo-900">
-                Message us on WhatsApp
-              </a>
-            </div>
-          ) : (
-            <p className="text-center text-muted text-sm py-4">This booking has been cancelled.</p>
-          )}
-        </div>
-      </div>
-    </main>
+        {!cancelled && (
+          <>
+            <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
+              To cancel your reservation, please reach out to customer service on WhatsApp:{" "}
+              <span className="whitespace-nowrap font-medium">{waDisplay}</span>
+            </p>
+            <a href={waLink} target="_blank" rel="noopener noreferrer" className={`${btnPrimary} mt-5 w-full`}>
+              Message us on WhatsApp
+            </a>
+          </>
+        )}
+      </section>
+    </SiteShell>
   );
 }

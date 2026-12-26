@@ -5,7 +5,8 @@ import PhoneInput from "@/components/PhoneInput";
 import BirthdayInput from "@/components/BirthdayInput";
 import { toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
-import { labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
+import ArchCheck from "@/components/site/ArchCheck";
+import { cardCls, headingCls, labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
 
 type Fields = {
   firstName: string;
@@ -51,8 +52,8 @@ type Done = {
   at: Date;
 };
 
-const card = "w-full max-w-[34rem] rounded-[1.5rem] bg-porcelain p-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] sm:p-10 motion-safe:animate-fade-up";
-const h1 = "font-display text-[2rem] font-semibold leading-tight text-indigo-950 outline-none md:text-[2.5rem]";
+const card = `${cardCls} max-w-[34rem] motion-safe:animate-fade-up`;
+const h1 = headingCls;
 
 export default function WalkInForm({ venue }: { venue: "indigo" }) {
   const [fields, setFields] = useState<Fields>(EMPTY);
@@ -155,7 +156,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
   if (checking) {
     return (
       <section className={`${card} text-center`} aria-live="polite">
-        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-indigo-500/20 border-t-indigo-500" aria-hidden />
+        <div className="mx-auto h-9 w-9 animate-spin rounded-full border-[3px] border-indigo-500/20 border-t-indigo-500" aria-hidden />
         <p className="mt-4 text-[0.9375rem] text-muted">Checking you in…</p>
       </section>
     );
@@ -178,25 +179,25 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
               alt="A complimentary appetizer: toasted crostini with brie, cranberry and walnut"
               width={236}
               height={295}
-              className="mx-auto mt-8 h-auto w-full max-w-[236px] rounded-[1rem] object-cover shadow-[0_8px_24px_rgba(45,1,79,0.18)]"
+              // Cut as an arch, like the niches behind the bar (and the links page cover).
+              style={{ borderRadius: "50% 50% 14px 14px / 40% 40% 14px 14px" }}
+              className="mx-auto mt-8 h-auto w-full max-w-[236px] object-cover"
             />
             <ClaimTicket name={`${done.firstName} ${done.lastName}`} issuedAt={done.at} />
             {done.emailSent ? (
-              <p className="mt-6 rounded-input border border-line bg-cream p-4 text-[0.9375rem] leading-relaxed text-ink">
+              <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
                 <span className="font-semibold">Check your email.</span> We&apos;ve sent your reward card and how to claim it to{" "}
-                <span className="break-all font-medium">{done.email}</span>. Show that email to your host on your next visit.
+                <span className="font-medium [overflow-wrap:anywhere]">{done.email}</span>. Show that email to your host on your next visit.
               </p>
             ) : (
-              <p className="mt-6 rounded-input border border-line bg-cream p-4 text-[0.9375rem] leading-relaxed text-ink">
+              <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
                 We couldn&apos;t send your reward email just now. Show this screen to your host on your next visit and they&apos;ll find your reward by name.
               </p>
             )}
           </>
         ) : (
           <>
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-500">
-              <svg className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-            </div>
+            <ArchCheck />
             <h1 id="done-heading" ref={doneRef} tabIndex={-1} className={`${h1} mt-6`}>
               Welcome back{done.firstName ? `, ${done.firstName}` : ""}!
             </h1>
@@ -226,7 +227,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         Check in so we can welcome you back, and share what&apos;s on at the rooftop.
       </p>
 
-      {serverError && <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800">{serverError}</div>}
+      {serverError && <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800 motion-safe:animate-fade-up">{serverError}</div>}
 
       <form onSubmit={handleSubmit} noValidate className="mt-8">
         <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
@@ -256,7 +257,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
           </div>
         </div>
 
-        <div className={`mt-6 flex items-start gap-3 rounded-input border bg-cream p-4 ${err("consent") ? "border-red-600" : "border-line"}`}>
+        <div className={`mt-6 flex items-start gap-3 rounded-input border p-4 transition-colors duration-150 ${err("consent") ? "border-red-600 bg-white" : fields.consent ? "border-indigo-500/50 bg-white" : "border-edge bg-white"}`}>
           <input id="consent" type="checkbox" checked={fields.consent} onChange={(e) => set("consent", e.target.checked)}
             aria-invalid={!!err("consent") || undefined} aria-describedby={err("consent") ? "consent-err" : undefined}
             className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-indigo-500" />
@@ -303,23 +304,24 @@ function Field(props: {
 function ClaimTicket({ name, issuedAt }: { name: string; issuedAt: Date }) {
   const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
   return (
-    <div className="relative mt-8 overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-indigo-950 to-indigo-500 text-left text-white shadow-[0_12px_40px_rgba(45,1,79,0.35)]">
-      {/* ticket notches */}
-      <span aria-hidden className="absolute -left-3 top-[62%] h-6 w-6 rounded-full bg-porcelain" />
-      <span aria-hidden className="absolute -right-3 top-[62%] h-6 w-6 rounded-full bg-porcelain" />
-      <div className="px-6 pb-5 pt-6">
-        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-lavender-300">Indigo welcome reward</p>
-        <p className="mt-2 font-display text-[1.75rem] font-semibold leading-tight">Complimentary Appetizer</p>
-        <p className="mt-1 text-sm text-white/75">One per guest · valid on your next visit</p>
+    <div className="relative mt-8 overflow-hidden rounded-[1.125rem] bg-night text-left text-plaster motion-safe:animate-paint-on motion-safe:[animation-delay:250ms]">
+      <div className="px-6 pb-6 pt-6">
+        <p className="font-display text-[1.875rem] font-semibold leading-[1.1]">Complimentary Appetizer</p>
+        <p className="mt-2 text-sm text-vein">Indigo welcome reward. One per guest, valid on your next visit.</p>
       </div>
-      <div className="mx-6 border-t-2 border-dashed border-white/30" />
-      <dl className="grid grid-cols-2 gap-4 px-6 pb-6 pt-5 text-sm">
+      {/* Tear line, with the notches punched exactly on it. */}
+      <div className="relative" aria-hidden>
+        <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-porcelain" />
+        <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-porcelain" />
+        <div className="mx-6 border-t-2 border-dashed border-brass-300/45" />
+      </div>
+      <dl className="grid grid-cols-2 gap-4 px-6 pb-6 pt-5 text-[0.9375rem]">
         <div>
-          <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-white/60">Guest</dt>
+          <dt className="text-sm text-vein">Guest</dt>
           <dd className="mt-0.5 font-medium">{name}</dd>
         </div>
         <div>
-          <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-white/60">Issued</dt>
+          <dt className="text-sm text-vein">Issued</dt>
           <dd className="mt-0.5 font-medium">{issued}</dd>
         </div>
       </dl>

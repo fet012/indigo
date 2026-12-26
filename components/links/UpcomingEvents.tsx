@@ -47,7 +47,9 @@ function parseEvents(raw: unknown): EventItem[] {
 
 export default function UpcomingEvents({ pageId }: { pageId: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
+  // `active` is kept while the sheet closes, so the flyer doesn't vanish before the sheet does.
   const [active, setActive] = useState<EventItem | null>(null);
+  const [viewing, setViewing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,19 +76,19 @@ export default function UpcomingEvents({ pageId }: { pageId: string }) {
       )}
       {state.status === "ready" && (
         <ul
-          className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-4 mt-4 flex scrollbar-none snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 motion-safe:animate-fade-in"
           aria-label="Event flyers, swipe for more"
         >
           {state.events.map((ev, i) => (
             <li key={`${ev.image}-${i}`} className={`shrink-0 snap-start ${state.events.length === 1 ? "w-full" : "w-[72%] sm:w-[62%]"}`}>
               <button
                 type="button"
-                onClick={() => setActive(ev)}
-                className="block w-full rounded-2xl text-left"
+                onClick={() => { setActive(ev); setViewing(true); }}
+                className="group block w-full rounded-2xl text-left"
                 aria-label={`Open flyer${ev.title ? `: ${ev.title}` : ""}${ev.date ? `, ${formatDate(ev.date)}` : ""}`}
               >
                 <span className="block aspect-[4/5] overflow-hidden rounded-2xl border border-plaster/[0.16] bg-night-raised">
-                  <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-settle motion-safe:group-hover:scale-[1.03]" />
                 </span>
                 {(ev.title || ev.date) && (
                   <span className="mt-2 block px-1">
@@ -101,8 +103,8 @@ export default function UpcomingEvents({ pageId }: { pageId: string }) {
       )}
 
       <Sheet
-        open={!!active}
-        onClose={() => setActive(null)}
+        open={viewing}
+        onClose={() => setViewing(false)}
         labelledBy="event-viewer-title"
         pageId={pageId}
         panelClassName="bg-night-raised text-plaster sm:max-w-lg"

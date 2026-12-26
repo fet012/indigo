@@ -24,10 +24,20 @@
     **never add a /menu route**.
   - ARTEND pop-up (`components/links/ArtendPopup.tsx`): only on `/`, once per day per device
     (`indigo_artend_seen` = phone's local date). Text + on/off: `venueConfig.artend`.
-- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
+- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm). Party size, day
+  (`components/site/DateStrip.tsx`) and time are native radios styled with `choiceCls`, not dropdowns.
 - `app/api/bookings/route.ts` — POST creates a reservation via `createBooking()` in `lib/availability.ts`.
 - `app/api/availability/route.ts` — GET returns `{ isFullyBooked, fitsParty, remaining, slots }`.
 - `models/Booking.ts`, `models/Guest.ts`, `models/BookingDayLock.ts`
+
+## Look and motion
+- Guest pages share `cardCls`, `headingCls`, `labelCls`, `choiceCls`, buttons and fields from `lib/ui.ts`. Labels are
+  sentence case (no uppercase tracked labels), no gradients on panels, brass = progress/accent, indigo = action.
+- The arch (the bar's lit niches) is the one recurring shape: cover, ARTEND, reward photo, `ArchCheck`, 404.
+- Motion is CSS only (keyframes in `tailwind.config.ts`), always behind `motion-safe:` or with a `motion-reduce:` fallback:
+  the cover sign lights up, ARTEND's stroke paints on (pop-up opens 0.9s after load), success arch draws,
+  booking steps slide in the direction of travel. Everything else is short feedback. No animation library.
+- Modals on guest pages use `Sheet` (`tone="porcelain"` for light panels); it stays mounted ~180ms to animate out.
 
 ## Capacity: daily headcount (no time blocks)
 - Max `venueConfig.booking.dailyCapacity` (70) guests per date = sum of `partySize` over bookings with
@@ -132,13 +142,9 @@
   Missing → the sheet says "Please ask our staff". Rate limit 30/10 min per IP.
 - Admin "Wi-Fi" tab (`components/admin/WifiPanel.tsx`, `GET /api/admin/wifi`, `?format=csv`).
 
-## Feature: Private reviews
-- `/review` (noindex, disallowed in robots) → `POST /api/reviews` → `models/Review.ts`. Overall rating required,
-  food/service/atmosphere optional, message ≤ 1000, optional phone or email. Honeypot `website`; 5/10 min per IP.
-- Reviews are staff-only. If `venueConfig.links.googleReview` is set, the thank-you screen offers it to
-  everyone, whatever their rating (no rating-gated review requests).
-- Admin "Reviews" tab (`components/admin/ReviewsPanel.tsx`): newest first, average, star filter, read/unread
-  (`PATCH /api/admin/reviews/[id]`), CSV (`GET /api/admin/reviews?stars=&format=csv`).
+## Reviews (Google only)
+- "Leave a review" opens the Google review page (`venueConfig.links.review`) in a new tab. `/review` redirects
+  there too (`next.config.mjs`; keep both URLs the same). No review form, API, model or admin tab.
 
 ## Feature: Upcoming events (links page)
 - `components/links/UpcomingEvents.tsx` fetches `/events/events.json` in the browser with no caching.
