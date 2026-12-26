@@ -13,19 +13,22 @@ type Props = {
   invalid?: boolean;
   id?: string;
   describedBy?: string;
+  /** "cream" = the original look, used by /reservations */
+  tone?: "white" | "cream";
 };
 
-export default function PhoneInput({ country, phone, onCountryChange, onPhoneChange, invalid, id, describedBy }: Props) {
+export default function PhoneInput({ country, phone, onCountryChange, onPhoneChange, invalid, id, describedBy, tone = "white" }: Props) {
   const options = useMemo(() => countryOptions(), []);
   const dial = isSupportedCountry(country) ? dialCode(country) : "";
-  const border = invalid ? "border-red-600" : "border-edge";
+  const border = invalid ? "border-red-600" : tone === "cream" ? "border-line" : "border-edge";
+  const surface = tone === "cream" ? "bg-cream" : "bg-white hover:border-muted/60";
 
   return (
     <div className="flex gap-2">
       <div className="relative shrink-0 rounded-input focus-within:ring-2 focus-within:ring-indigo-500/20">
         <div
           aria-hidden
-          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-input border bg-white pl-3 pr-2.5 text-base text-ink ${border}`}
+          className={`flex h-full min-h-[52px] items-center gap-1.5 rounded-input border pl-3 pr-2.5 text-base text-ink ${tone === "cream" ? "bg-cream" : "bg-white"} ${border}`}
         >
           <span className="text-lg leading-none">{flagEmoji(country)}</span>
           <span className="tabular-nums">{dial}</span>
@@ -56,7 +59,7 @@ export default function PhoneInput({ country, phone, onCountryChange, onPhoneCha
         onChange={(e) => onPhoneChange(e.target.value)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`block min-h-[52px] w-full min-w-0 rounded-input border bg-white px-4 text-base text-ink placeholder:text-muted outline-none transition-colors duration-150 hover:border-muted/60 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${border}`}
+        className={`block min-h-[52px] w-full min-w-0 rounded-input border px-4 text-base text-ink placeholder:text-muted outline-none transition-colors duration-150 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${surface} ${border}`}
       />
     </div>
   );

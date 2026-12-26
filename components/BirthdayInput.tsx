@@ -18,6 +18,7 @@ export default function BirthdayInput({
   labelClassName,
   label = "Birthday",
   help,
+  selectClassName = selectCls,
 }: {
   id: string;
   month: string;
@@ -26,6 +27,7 @@ export default function BirthdayInput({
   labelClassName: string;
   label?: string;
   help?: string;
+  selectClassName?: string;
 }) {
   const maxDay = month ? daysInMonth(Number(month)) : 31;
   return (
@@ -42,7 +44,7 @@ export default function BirthdayInput({
               const m = e.target.value;
               onChange(m, m && Number(day) > daysInMonth(Number(m)) ? "" : day);
             }}
-            className={selectCls}
+            className={selectClassName}
           >
             <option value="">Month</option>
             {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
@@ -50,7 +52,7 @@ export default function BirthdayInput({
           <Chevron />
         </div>
         <div className="relative">
-          <select aria-label="Birthday day" value={day} onChange={(e) => onChange(month, e.target.value)} className={selectCls}>
+          <select aria-label="Birthday day" value={day} onChange={(e) => onChange(month, e.target.value)} className={selectClassName}>
             <option value="">Day</option>
             {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
           </select>

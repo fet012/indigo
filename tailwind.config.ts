@@ -49,9 +49,6 @@ const config: Config = {
           to: { opacity: "1", transform: "translateY(0)" },
         },
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
-        // Booking steps: the next step arrives from the right, going back arrives from the left.
-        "step-next": { from: { opacity: "0", transform: "translateX(20px)" }, to: { opacity: "1", transform: "none" } },
-        "step-back": { from: { opacity: "0", transform: "translateX(-20px)" }, to: { opacity: "1", transform: "none" } },
         // Links page cover: the backlit sign is switched on, then its arched trim rises around it.
         "lights-on": { from: { filter: "brightness(0.3) saturate(0.7)" }, to: { filter: "brightness(1) saturate(1)" } },
         "trim-rise": { from: { clipPath: "inset(100% 0 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
@@ -65,8 +62,6 @@ const config: Config = {
       animation: {
         "fade-up": "fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-in": "fade-in 200ms ease-out both",
-        "step-next": "step-next 360ms cubic-bezier(0.16, 1, 0.3, 1) both",
-        "step-back": "step-back 360ms cubic-bezier(0.16, 1, 0.3, 1) both",
         "lights-on": "lights-on 1100ms cubic-bezier(0.3, 0, 0.2, 1) both",
         "trim-rise": "trim-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) 350ms both",
         "paint-on": "paint-on 650ms cubic-bezier(0.65, 0, 0.2, 1) both",

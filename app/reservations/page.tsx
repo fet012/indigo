@@ -1,18 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import SiteShell, { SITE_PAGE_ID } from "@/components/site/SiteShell";
-import ArchCheck from "@/components/site/ArchCheck";
-import DateStrip from "@/components/site/DateStrip";
-import Sheet from "@/components/links/Sheet";
-import StepIndicator from "@/components/site/StepIndicator";
+import { useCallback, useEffect, useRef, useState } from "react";
+import SiteShell from "@/components/reservations/SiteShell";
+import StepIndicator from "@/components/reservations/StepIndicator";
 import PhoneInput from "@/components/PhoneInput";
 import BirthdayInput from "@/components/BirthdayInput";
 import { venueConfig } from "@/lib/venue.config";
 import { isClosedDay } from "@/lib/hours";
 import { formatBirthday, toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
-import { cardCls, headingCls, labelCls, fieldCls, selectCls, choiceCls, btnPrimary, btnSecondary, btnText, errorTextCls } from "@/lib/ui";
+import { labelCls, fieldCls, selectCls, btnPrimary, btnSecondary, btnText, errorTextCls } from "@/components/reservations/ui";
 import { addToCalendarHref } from "@/lib/calendar";
 
 // ---------- helpers (Lagos time: UTC+1, no DST) ----------
@@ -34,7 +31,6 @@ const toMinutes = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
 };
-const slotGrid = "grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const OCCASIONS = ["Casual Dining", "Birthday", "Anniversary", "Date Night", "Business", "First Date", "Graduation", "Other"];
@@ -82,12 +78,7 @@ const Chevron = () => (
 );
 
 export default function BookingPage() {
-  const [step, setStepState] = useState(1);
-  const [entrance, setEntrance] = useState("motion-safe:animate-fade-up");
-  const setStep = (n: number) => {
-    setEntrance(n > step ? "motion-safe:animate-step-next" : "motion-safe:animate-step-back");
-    setStepState(n);
-  };
+  const [step, setStep] = useState(1);
 
   // Step 1: search
   const [date, setDate] = useState("");
@@ -130,18 +121,7 @@ export default function BookingPage() {
     const id = setInterval(refresh, 60_000); // roll over at midnight if the tab stays open
     return () => clearInterval(id);
   }, []);
-  const days = useMemo(
-    () => (today ? Array.from({ length: venueConfig.booking.maxWindowDays + 1 }, (_, i) => addDays(today, i)) : []),
-    [today]
-  );
-  // The tab was left open past midnight and the chosen day is now yesterday.
-  useEffect(() => {
-    if (!today || !date || date >= today) return;
-    setDate(""); setTime(""); setSlots([]); setSlotsState("idle");
-    setSlotNotice("That date has passed. Please choose today or a later date.");
-    setEntrance("motion-safe:animate-step-back");
-    setStepState((s) => (s < 4 ? 1 : s));
-  }, [today, date]);
+  const maxDate = today ? addDays(today, venueConfig.booking.maxWindowDays) : "";
 
   // A slot is bookable if it's free and respects the minimum notice period.
   const now = lagosNow();
@@ -240,8 +220,8 @@ export default function BookingPage() {
   const occasionLabel = guest.occasion === "Other" ? guest.occasionOther.trim() : guest.occasion;
   const partyLabel = plural(partySize, "guest", "guests");
 
-  const card = `${cardCls} ${entrance}`;
-  const h1 = headingCls;
+  const card = "w-full max-w-[52rem] rounded-[1.5rem] bg-porcelain p-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] sm:p-10 md:p-12 motion-safe:animate-fade-up";
+  const h1 = "font-display text-[2rem] font-semibold leading-tight text-indigo-950 outline-none md:text-[2.5rem]";
   const footer = "mt-8 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between";
 
   return (
@@ -250,97 +230,129 @@ export default function BookingPage() {
 
       {/* ---------------- STEP 1: SEARCH ---------------- */}
       {step === 1 && (
-        <section className={`${card} max-w-[46rem]`} aria-labelledby="step-heading">
+        <section className={card} aria-labelledby="step-heading">
           <h1 id="step-heading" ref={headingRef} tabIndex={-1} className={h1}>Find a table</h1>
-          <p className="mt-2 text-[0.9375rem] text-muted">Indigo Restaurant &amp; Cocktail Lounge</p>
 
           {slotNotice && (
-            <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800 motion-safe:animate-fade-up">{slotNotice}</div>
+            <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800">{slotNotice}</div>
           )}
 
-          <div className="mt-6">
-            <fieldset aria-describedby="party-help">
-              <legend className={labelCls}>Party size</legend>
-              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${venueConfig.booking.maxPartySizeOnline}, minmax(0, 1fr))` }}>
-                {Array.from({ length: venueConfig.booking.maxPartySizeOnline }, (_, i) => i + 1).map((n) => (
-                  <label key={n} className="relative">
-                    <input type="radio" name="party" value={n} checked={partySize === n} aria-label={plural(n, "guest", "guests")}
-                      onChange={() => { setPartySize(n); loadSlots(date, n); }} className="peer sr-only" />
-                    <span className={choiceCls} aria-hidden>{n}</span>
-                  </label>
-                ))}
+          <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
+            <div>
+              {/* Fixed value, shown as text (not an input) so the full name wraps on narrow screens. */}
+              <span id="restaurant-label" className={labelCls}>Restaurant</span>
+              <p aria-labelledby="restaurant-label" className={`${fieldCls} flex cursor-default items-center py-3 leading-snug`}>
+                Indigo Restaurant &amp; Cocktail Lounge
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="date" className={labelCls}>Date</label>
+              <input
+                id="date"
+                type="date"
+                value={date}
+                min={today || undefined}
+                max={maxDate || undefined}
+                onChange={(e) => {
+                  setSlotNotice("");
+                  const v = e.target.value;
+                  // `min`/`max` don't stop a typed date, so reject out-of-range ones here.
+                  const live = lagosToday();
+                  if (v && (v < live || v > addDays(live, venueConfig.booking.maxWindowDays))) {
+                    setSlotNotice(v < live
+                      ? "That date has passed. Please choose today or a later date."
+                      : `We take reservations up to ${venueConfig.booking.maxWindowDays} days ahead.`);
+                    setDate(""); setTime(""); loadSlots("", partySize);
+                    return;
+                  }
+                  setDate(v); loadSlots(v, partySize);
+                }}
+                className={fieldCls}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="time" className={labelCls}>Time</label>
+              <div className="relative">
+                <select
+                  id="time"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  disabled={slotsState !== "ready" || bookableCount === 0}
+                  className={selectCls}
+                >
+                  <option value="">{slotsState === "loading" ? "Loading times…" : "Select time"}</option>
+                  {slots.map((s) => (
+                    <option key={s.time} value={s.time} disabled={!bookable(s)}>
+                      {formatTime(s.time)}{bookable(s) ? "" : " · unavailable"}
+                    </option>
+                  ))}
+                </select>
+                <Chevron />
               </div>
-              <p id="party-help" className="mt-2 text-sm text-muted">
-                {venueConfig.booking.maxPartySizeOnline + 1} or more? Call{" "}
+            </div>
+
+            <div>
+              <label htmlFor="party" className={labelCls}>Party size</label>
+              <div className="relative">
+                <select
+                  id="party"
+                  value={partySize}
+                  onChange={(e) => { const n = Number(e.target.value); setPartySize(n); loadSlots(date, n); }}
+                  aria-describedby="party-help"
+                  className={selectCls}
+                >
+                  {Array.from({ length: venueConfig.booking.maxPartySizeOnline }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{plural(n, "Guest", "Guests")}</option>
+                  ))}
+                </select>
+                <Chevron />
+              </div>
+              <p id="party-help" className="mt-1.5 text-sm text-muted">
+                7 or more? Call{" "}
                 <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-medium text-indigo-500 underline-offset-4 hover:underline">{venueConfig.phone}</a>
               </p>
-            </fieldset>
-          </div>
-
-          <div className="mt-5">
-            <DateStrip days={days} value={date} isClosed={isClosedDay}
-              onChange={(v) => { setSlotNotice(""); setDate(v); loadSlots(v, partySize); }} />
-          </div>
-
-          {/* Two rows tall from the start, so choosing a day doesn't push the button around. */}
-          <fieldset className="mt-6 min-h-[172px] min-w-0">
-            <legend className={labelCls}>Time</legend>
-            {(slotsState === "loading" || slotsState === "ready") && (slots.length > 0 ? bookableCount > 0 || slotsState === "loading" : slotsState === "loading") && (
-              <div className={`${slotGrid} transition-opacity duration-200 motion-safe:animate-fade-in ${slotsState === "loading" && slots.length > 0 ? "opacity-50" : ""}`}>
-                {slots.length === 0
-                  ? Array.from({ length: 14 }, (_, i) => <span key={i} className="h-12 rounded-input bg-line/70 motion-safe:animate-pulse" aria-hidden />)
-                  : slots.map((s) => {
-                      const free = bookable(s);
-                      return (
-                        <label key={s.time} className="relative">
-                          <input type="radio" name="time" value={s.time} checked={time === s.time} disabled={!free || slotsState === "loading"}
-                            aria-label={`${formatTime(s.time)}${free ? "" : ", unavailable"}`} onChange={() => setTime(s.time)} className="peer sr-only" />
-                          <span className={`${choiceCls} ${free ? "" : "line-through decoration-1"}`} aria-hidden>{formatTime(s.time)}</span>
-                        </label>
-                      );
-                    })}
-              </div>
-            )}
-            <div className="text-[0.9375rem] leading-relaxed text-ink" aria-live="polite">
-              {slotsState === "idle" && <p className="text-muted">Select a date to see available times.</p>}
-              {slotsState === "closed" && "Indigo is closed on Mondays. Please choose another day."}
-              {slotsState === "full" && (
-                <p className="text-red-800">
-                  Sorry for the inconvenience, but Indigo is fully booked for this date. Please select another date or contact our customer service:{" "}
-                  <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-semibold underline underline-offset-4">{venueConfig.phone}</a>.
-                </p>
-              )}
-              {slotsState === "loading" && <span className="sr-only">Checking availability…</span>}
-              {slotsState === "error" && (
-                <p>
-                  We couldn&apos;t load times.{" "}
-                  <button type="button" onClick={() => loadSlots(date, partySize)} className="font-medium text-indigo-500 underline underline-offset-4">Try again</button>
-                </p>
-              )}
-              {slotsState === "ready" && bookableCount === 0 && (
-                <p>
-                  {seatsLeft
-                    ? <>Indigo only has room for {plural(seatsLeft, "more guest", "more guests")} on {formatDate(date)}. Choose a smaller party or another date, or contact our customer service: </>
-                    : <>No tables left for {partyLabel} on {formatDate(date)}. Try another date, or contact our customer service: </>}
-                  <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-medium text-indigo-500 underline underline-offset-4">{venueConfig.phone}</a>.
-                </p>
-              )}
-              {slotsState === "ready" && bookableCount > 0 && (
-                <span className="sr-only">{plural(bookableCount, "time", "times")} available on {formatDate(date)}.</span>
-              )}
             </div>
-          </fieldset>
+          </div>
 
-          <div className="mt-6 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="min-h-[1.5rem] text-[0.9375rem] text-ink" aria-live="polite">
-              {date && time && (
-                <span key={`${date}${time}`} className="inline-block motion-safe:animate-fade-in">
-                  <span className="font-semibold">{formatDate(date)} at {formatTime(time)}</span>
-                  <span className="whitespace-nowrap text-muted"> · {partyLabel}</span>
-                </span>
-              )}
-            </p>
-            <button type="button" disabled={!date || !time || slotsState !== "ready"} onClick={() => setStep(2)} className={`${btnPrimary} w-full shrink-0 sm:w-auto`}>
+          <div className="mt-6 min-h-[64px] rounded-input border border-line bg-white px-5 py-4 text-[0.9375rem] leading-relaxed text-ink" aria-live="polite">
+            {slotsState === "idle" && "Select a date to see available times."}
+            {slotsState === "closed" && "Indigo is closed on Mondays. Please choose another day."}
+            {slotsState === "full" && (
+              <span className="text-red-800">
+                Sorry for the inconvenience, but Indigo is fully booked for this date. Please select another date or contact our customer service:{" "}
+                <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-semibold underline underline-offset-4">{venueConfig.phone}</a>.
+              </span>
+            )}
+            {slotsState === "loading" && <span className="text-muted">Checking availability…</span>}
+            {slotsState === "error" && (
+              <>
+                We couldn&apos;t load times.{" "}
+                <button type="button" onClick={() => loadSlots(date, partySize)} className="font-medium text-indigo-500 underline underline-offset-4">Try again</button>
+              </>
+            )}
+            {slotsState === "ready" && bookableCount === 0 && (
+              <>
+                {seatsLeft
+                  ? <>Indigo only has room for {plural(seatsLeft, "more guest", "more guests")} on {formatDate(date)}. Choose a smaller party or another date, or contact our customer service: </>
+                  : <>No tables left for {partyLabel} on {formatDate(date)}. Try another date, or contact our customer service: </>}
+                <a href={`tel:${venueConfig.phone.replace(/\s/g, "")}`} className="font-medium text-indigo-500 underline underline-offset-4">{venueConfig.phone}</a>.
+              </>
+            )}
+            {slotsState === "ready" && bookableCount > 0 && !time && (
+              <>{plural(bookableCount, "time", "times")} available on {formatDate(date)}. Choose one above.</>
+            )}
+            {slotsState === "ready" && time && (
+              <>
+                <span className="font-semibold">{formatDate(date)} at {formatTime(time)}</span>
+                <span className="text-muted"> · {partyLabel}</span>
+              </>
+            )}
+          </div>
+
+          <div className="mt-8 flex justify-end">
+            <button type="button" disabled={!date || !time} onClick={() => setStep(2)} className={`${btnPrimary} w-full sm:w-auto`}>
               Continue
             </button>
           </div>
@@ -349,12 +361,12 @@ export default function BookingPage() {
 
       {/* ---------------- STEP 2: DETAILS ---------------- */}
       {step === 2 && (
-        <section className={`${card} max-w-[46rem]`} aria-labelledby="step-heading">
+        <section className={card} aria-labelledby="step-heading">
           <div className="flex items-baseline justify-between gap-4">
             <h1 id="step-heading" ref={headingRef} tabIndex={-1} className={h1}>Guest Details</h1>
             <button type="button" onClick={() => setStep(1)} className={btnText}>Edit Search</button>
           </div>
-          <p className="mt-2 text-[0.9375rem] text-muted">{formatDate(date)} at {formatTime(time)} <span className="whitespace-nowrap">· {partyLabel}</span></p>
+          <p className="mt-2 text-[0.9375rem] text-muted">{formatDate(date)} at {formatTime(time)} · {partyLabel}</p>
 
           <form className="mt-8" noValidate onSubmit={(e) => { e.preventDefault(); goToReview(); }}>
             <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
@@ -380,7 +392,7 @@ export default function BookingPage() {
 
               <div>
                 <label htmlFor="phone" className={labelCls}>Phone number *</label>
-                <PhoneInput id="phone" country={guest.phoneCountry} phone={guest.phone}
+                <PhoneInput tone="cream" id="phone" country={guest.phoneCountry} phone={guest.phone}
                   onCountryChange={(c) => setG("phoneCountry", c)} onPhoneChange={(v) => setG("phone", v)}
                   invalid={!!guestErrors.phone} describedBy={guestErrors.phone ? "phone-err" : undefined} />
                 {guestErrors.phone && <p id="phone-err" className={errorTextCls}>{guestErrors.phone}</p>}
@@ -395,7 +407,7 @@ export default function BookingPage() {
 
             <fieldset className="mt-10 border-t border-line pt-8">
               <legend className="sr-only">Optional details</legend>
-              <p className="font-display text-2xl font-semibold text-indigo-950">
+              <p className="font-display text-xl font-semibold text-indigo-950">
                 Help us prepare <span className="font-sans text-sm font-normal text-muted">(optional)</span>
               </p>
 
@@ -406,14 +418,14 @@ export default function BookingPage() {
                     const on = guest.occasion === o;
                     return (
                       <button key={o} type="button" aria-pressed={on} onClick={() => setG("occasion", on ? "" : o)}
-                        className={`min-h-[44px] rounded-full border px-4 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${on ? "border-indigo-500 bg-indigo-500 text-white" : "border-edge bg-white text-ink hover:border-indigo-500"}`}>
+                        className={`min-h-[44px] rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${on ? "border-indigo-500 bg-indigo-500 text-white" : "border-line bg-white text-ink hover:border-indigo-500"}`}>
                         {o}
                       </button>
                     );
                   })}
                 </div>
                 {guest.occasion === "Other" && (
-                  <div className="mt-3 motion-safe:animate-fade-up">
+                  <div className="mt-3">
                     <TextField id="occasionOther" label="Occasion" hideLabel placeholder="What are you celebrating?" maxLength={60}
                       value={guest.occasionOther} onChange={(v) => setG("occasionOther", v)} error={guestErrors.occasionOther} />
                   </div>
@@ -421,7 +433,7 @@ export default function BookingPage() {
               </div>
 
               <div className="mt-6">
-                <BirthdayInput id="dob" labelClassName={labelCls} month={guest.dobMonth} day={guest.dobDay}
+                <BirthdayInput selectClassName={selectCls} id="dob" labelClassName={labelCls} month={guest.dobMonth} day={guest.dobDay}
                   onChange={(m, d) => setGuest((g) => ({ ...g, dobMonth: m, dobDay: d }))}
                   help="Day and month only. We may send you something special on your birthday." />
               </div>
@@ -445,10 +457,10 @@ export default function BookingPage() {
 
       {/* ---------------- STEP 3: CONFIRM ---------------- */}
       {step === 3 && (
-        <section className={`${card} max-w-[46rem]`} aria-labelledby="step-heading">
+        <section className={card} aria-labelledby="step-heading">
           <h1 id="step-heading" ref={headingRef} tabIndex={-1} className={h1}>Review &amp; Confirm</h1>
 
-          <div className="mt-6 divide-y divide-line border-y border-line">
+          <div className="mt-8 divide-y divide-line rounded-input border border-line bg-white">
             <SummaryBlock title="Your table" onEdit={() => setStep(1)}>
               <Row label="Date">{formatDate(date)}</Row>
               <Row label="Time">{formatTime(time)}</Row>
@@ -457,17 +469,17 @@ export default function BookingPage() {
             <SummaryBlock title="Your details" onEdit={() => setStep(2)}>
               <Row label="Name">{guestName}</Row>
               <Row label="Phone">{normalizePhone(guest.phoneCountry, guest.phone)}</Row>
-              <Row label="Email"><span className="[overflow-wrap:anywhere]">{guest.email.trim()}</span></Row>
+              <Row label="Email"><span className="break-all">{guest.email.trim()}</span></Row>
               {occasionLabel && <Row label="Occasion">{occasionLabel}</Row>}
               {toBirthday(guest.dobMonth, guest.dobDay) && <Row label="Birthday">{formatBirthday(toBirthday(guest.dobMonth, guest.dobDay))}</Row>}
               {guest.specialRequests.trim() && <Row label="Requests">{guest.specialRequests.trim()}</Row>}
             </SummaryBlock>
           </div>
 
-          <div className="mt-6 flex items-start gap-3 px-1">
+          <div className="mt-6 flex items-start gap-3 rounded-input border border-line bg-cream p-4">
             <input id="agree" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-indigo-500" />
-            <label htmlFor="agree" className="cursor-pointer text-[0.9375rem] leading-relaxed text-ink">
+            <label htmlFor="agree" className="cursor-pointer text-[0.8375rem] leading-relaxed text-ink">
               I accept the{" "}
               <button type="button" onClick={() => setShowRules(true)} className="font-semibold text-indigo-500 underline underline-offset-4 hover:text-indigo-900">
                 house rules & cancellation policy
@@ -475,7 +487,7 @@ export default function BookingPage() {
             </label>
           </div>
 
-          {submitError && <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800 motion-safe:animate-fade-up">{submitError}</div>}
+          {submitError && <div role="alert" className="mt-6 rounded-input border border-red-200 bg-red-50 p-4 text-[0.9375rem] text-red-800">{submitError}</div>}
 
           <div className={footer}>
             <button type="button" onClick={() => setStep(2)} className={`${btnText} justify-center sm:justify-start`}>Back</button>
@@ -489,21 +501,20 @@ export default function BookingPage() {
 
       {/* ---------------- DONE ---------------- */}
       {step === 4 && result && (
-        <section className={`${cardCls} max-w-[34rem] text-center motion-safe:animate-fade-up`} aria-labelledby="step-heading">
-          <ArchCheck />
+        <section className={`${card} max-w-[40rem] text-center`} aria-labelledby="step-heading">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-500">
+            <svg className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+          </div>
           <h1 id="step-heading" ref={headingRef} tabIndex={-1} className={`${h1} mt-6`}>Your table is reserved.</h1>
           <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
             We look forward to hosting you, {guest.firstName.trim()}. Your confirmation is being sent to{" "}
-            <span className="font-medium text-ink [overflow-wrap:anywhere]">{guest.email.trim()}</span>.
+            <span className="break-all font-medium text-ink">{guest.email.trim()}</span>.
           </p>
 
-          <div className="mt-8 border-y border-line py-6">
-            <p className="font-display text-2xl font-semibold leading-snug text-indigo-950">{formatDate(date)}</p>
-            <p className="mt-1 text-[0.9375rem] text-ink">{formatTime(time)} · {partyLabel}</p>
-            <p className="mt-4 text-sm text-muted">
-              Booking reference{" "}
-              <span className="ml-1 select-all whitespace-nowrap font-mono text-base font-semibold tracking-wide text-indigo-900">{result.reference}</span>
-            </p>
+          <div className="mt-8 rounded-input border border-line bg-white px-6 py-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Booking reference</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tracking-wider text-indigo-900">{result.reference}</p>
+            <p className="mt-3 text-[0.9375rem] text-ink">{formatDate(date)} · {formatTime(time)} · {partyLabel}</p>
           </div>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -522,7 +533,7 @@ export default function BookingPage() {
         </section>
       )}
 
-      <HouseRulesSheet open={showRules} onClose={closeRules} />
+      {showRules && <HouseRulesDialog onClose={closeRules} />}
     </SiteShell>
   );
 }
@@ -567,12 +578,12 @@ function Spinner() {
 
 function SummaryBlock({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
   return (
-    <div className="py-5">
+    <div className="px-5 py-4 sm:px-6">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl font-semibold text-indigo-950">{title}</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{title}</h2>
         <button type="button" onClick={onEdit} className={`${btnText} text-sm`} aria-label={`Edit ${title.toLowerCase()}`}>Edit</button>
       </div>
-      <dl className="mt-2 space-y-2">{children}</dl>
+      <dl className="mt-1 space-y-2">{children}</dl>
     </div>
   );
 }
@@ -586,7 +597,18 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function HouseRulesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function HouseRulesDialog({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; opener?.focus(); };
+  }, [onClose]);
+
   const rules: [string, string][] = [
     ["Grace period", "Your table is held for 30 minutes past your booking time. After that it may be given to other guests."],
     ["Dress code", "Smart casual."],
@@ -597,20 +619,26 @@ function HouseRulesSheet({ open, onClose }: { open: boolean; onClose: () => void
   ];
 
   return (
-    <Sheet open={open} onClose={onClose} labelledBy="rules-title" pageId={SITE_PAGE_ID} tone="porcelain"
-      panelClassName="bg-porcelain text-ink" closeClassName="text-muted hover:bg-cream hover:text-ink">
-      <div className="px-6 pb-8 pt-5 sm:px-8">
-        <h2 id="rules-title" className="pr-12 font-display text-[1.75rem] font-semibold leading-tight text-indigo-950">House rules</h2>
-        <dl className="mt-4 divide-y divide-line text-[0.9375rem] leading-relaxed">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="rules-title" onClick={(e) => e.stopPropagation()}
+        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.5rem] bg-porcelain p-6 sm:rounded-[1.5rem] sm:p-8 motion-safe:animate-fade-up">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="rules-title" className="font-display text-2xl font-semibold text-indigo-950">House rules</h2>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close house rules"
+            className="-mr-2 -mt-1 flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-cream hover:text-ink">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <dl className="mt-5 space-y-4 text-[0.9375rem] leading-relaxed">
           {rules.map(([t, d]) => (
-            <div key={t} className="py-3">
+            <div key={t}>
               <dt className="font-semibold text-ink">{t}</dt>
               <dd className="text-muted">{d}</dd>
             </div>
           ))}
         </dl>
-        <button type="button" onClick={onClose} className={`${btnPrimary} mt-5 w-full`}>Got it</button>
+        <button type="button" onClick={onClose} className={`${btnPrimary} mt-8 w-full`}>Got it</button>
       </div>
-    </Sheet>
+    </div>
   );
 }

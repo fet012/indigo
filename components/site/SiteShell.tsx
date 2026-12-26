@@ -7,15 +7,12 @@ import BackgroundSlideshow from "@/components/site/BackgroundSlideshow";
 import GalleryLightbox from "@/components/site/GalleryLightbox";
 import { BACKGROUND_PHOTOS, GALLERY_PHOTOS } from "@/lib/gallery";
 
-/** The page wrapper a Sheet makes inert while it's open. */
-export const SITE_PAGE_ID = "site-page";
-
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const closeGallery = useCallback(() => setGalleryOpen(false), []);
 
   return (
-    <div id={SITE_PAGE_ID} className="relative isolate flex min-h-dvh flex-col bg-night">
+    <div className="relative isolate flex min-h-dvh flex-col bg-night">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-ink">
         Skip to main content
       </a>

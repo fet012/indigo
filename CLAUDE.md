@@ -24,19 +24,19 @@
     **never add a /menu route**.
   - ARTEND pop-up (`components/links/ArtendPopup.tsx`): only on `/`, once per day per device
     (`indigo_artend_seen` = phone's local date). Text + on/off: `venueConfig.artend`.
-- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm). Party size, day
-  (`components/site/DateStrip.tsx`) and time are native radios styled with `choiceCls`, not dropdowns.
+- `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
+  **Keeps its original look on purpose** (native date input, dropdowns): the owner rejected a redesign, don't restyle it.
+  Its frame, step indicator and field classes live in `components/reservations/`, separate from the other pages.
 - `app/api/bookings/route.ts` — POST creates a reservation via `createBooking()` in `lib/availability.ts`.
 - `app/api/availability/route.ts` — GET returns `{ isFullyBooked, fitsParty, remaining, slots }`.
 - `models/Booking.ts`, `models/Guest.ts`, `models/BookingDayLock.ts`
 
 ## Look and motion
-- Guest pages share `cardCls`, `headingCls`, `labelCls`, `choiceCls`, buttons and fields from `lib/ui.ts`. Labels are
+- Guest pages except /reservations share `cardCls`, `headingCls`, `labelCls`, buttons and fields from `lib/ui.ts`. Labels are
   sentence case (no uppercase tracked labels), no gradients on panels, brass = progress/accent, indigo = action.
 - The arch (the bar's lit niches) is the one recurring shape: cover, ARTEND, reward photo, `ArchCheck`, 404.
 - Motion is CSS only (keyframes in `tailwind.config.ts`), always behind `motion-safe:` or with a `motion-reduce:` fallback:
-  the cover sign lights up, ARTEND's stroke paints on (pop-up opens 0.9s after load), success arch draws,
-  booking steps slide in the direction of travel. Everything else is short feedback. No animation library.
+  the cover sign lights up, ARTEND's stroke paints on (pop-up opens 0.9s after load), success arch draws. Everything else is short feedback. No animation library.
 - Modals on guest pages use `Sheet` (`tone="porcelain"` for light panels); it stays mounted ~180ms to animate out.
 
 ## Capacity: daily headcount (no time blocks)

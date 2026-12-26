@@ -11,6 +11,7 @@
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { appUrl } from "@/lib/unsubscribe";
 import { venueConfig } from "@/lib/venue.config";
 import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
@@ -40,6 +41,28 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE.url] },
 };
+
+// Structured data for Google: only facts shown on this page. Address, phone and hours aren't on it,
+// so they are left out (Google's rule), which is why this is Organization and not Restaurant.
+function structuredData() {
+  const base = appUrl();
+  const { instagram, tiktok, x } = venueConfig.links;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${base}/#website`, url: `${base}/`, name: venueConfig.name, publisher: { "@id": `${base}/#organization` } },
+      {
+        "@type": "Organization",
+        "@id": `${base}/#organization`,
+        name: venueConfig.name,
+        url: `${base}/`,
+        logo: `${base}/links/logo.jpg`,
+        image: `${base}/links/cover.jpg`,
+        sameAs: [instagram, tiktok, x].filter((href) => href.trim() !== ""),
+      },
+    ],
+  };
+}
 
 // Browser bars match the page.
 export const viewport: Viewport = { themeColor: "#18012E" };
@@ -214,6 +237,8 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           fallbackFocusId={TITLE_ID}
         />
       )}
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData()).replace(/</g, "\\u003c") }} />
     </>
   );
 }

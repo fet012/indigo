@@ -6,8 +6,25 @@ import Link from "next/link";
 import { venueConfig } from "@/lib/venue.config";
 import { PRIVACY_POLICY_EFFECTIVE } from "@/lib/privacy";
 
+const TITLE = "Privacy Policy | Indigo by Fortys";
+const DESCRIPTION =
+  "How Indigo by Fortys in Surulere, Lagos collects and uses your personal data when you reserve a table, check in or use our guest Wi-Fi, and your rights.";
+const SHARE_IMAGE = { url: "/images/og-share.jpg", width: 1200, height: 630, alt: "The illuminated Indigo by Fortys sign above the bar" };
+
 export const metadata: Metadata = {
-  title: "Privacy Policy | Indigo by Fortys",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    type: "website",
+    siteName: "Indigo by Fortys",
+    locale: "en_NG",
+    url: "/privacy",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [SHARE_IMAGE],
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE.url] },
 };
 
 export default function PrivacyPage() {
