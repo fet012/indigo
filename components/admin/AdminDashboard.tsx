@@ -22,7 +22,9 @@ export default function AdminDashboard({
   const router = useRouter();
   const [view, setView] = useState<View>("reservations");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const selectView = (key: View) => { setView(key); setIsSidebarOpen(false); };
+  // A tab loads its data the first time it is opened, not with the page.
+  const [opened, setOpened] = useState<Set<View>>(new Set<View>(["reservations"]));
+  const selectView = (key: View) => { setView(key); setOpened((o) => new Set(o).add(key)); setIsSidebarOpen(false); };
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -76,15 +78,15 @@ export default function AdminDashboard({
       {/* MAIN CONTENT */}
       <main className="w-full min-w-0 flex-1 pt-16 md:pt-0">
         <div className="mx-auto max-w-7xl p-4 md:p-8">
-          {/* Both stay mounted so switching tabs keeps their data and filters. */}
+          {/* Opened tabs stay mounted so switching tabs keeps their data and filters. */}
           <div hidden={view !== "reservations"} className="motion-safe:animate-fade-in">
             <ReservationsPanel today={today} initialBookings={initialBookings} />
           </div>
           <div hidden={view !== "walkins"} className="motion-safe:animate-fade-in">
-            <WalkInsPanel />
+            {opened.has("walkins") && <WalkInsPanel />}
           </div>
           <div hidden={view !== "wifi"} className="motion-safe:animate-fade-in">
-            <WifiPanel />
+            {opened.has("wifi") && <WifiPanel />}
           </div>
         </div>
       </main>

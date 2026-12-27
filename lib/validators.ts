@@ -52,10 +52,11 @@ export const walkInSchema = z.object({
 
 export type WalkInInput = z.infer<typeof walkInSchema>;
 
-// Returning visit from a recognised device: only the token saved by /welcome, no form fields.
-export const walkInTokenSchema = z.object({
+// Returning visit from a recognised device, no form fields. The token normally comes from the cookie;
+// phones that checked in before it existed send the one they saved.
+export const walkInReturningSchema = z.object({
   venue: z.enum(["indigo"]).default("indigo"),
-  token: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invalid token"),
+  token: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invalid token").optional(),
 });
 
 export const createBookingSchema = z.object({

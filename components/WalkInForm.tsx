@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PhoneInput from "@/components/PhoneInput";
 import BirthdayInput from "@/components/BirthdayInput";
+import { isSimpleGuestCode } from "@/lib/guestCode";
 import { toBirthday } from "@/lib/birthday";
+import { forgetDevice, isKnownDevice, postReturningCheckIn, saveWalkinToken } from "@/lib/walkinDevice";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import ArchCheck from "@/components/site/ArchCheck";
 import { cardCls, headingCls, labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
@@ -34,21 +36,15 @@ function validate(f: Fields) {
   return e;
 }
 
-// Saved after the first form check-in so the next QR scan checks the guest in automatically.
-// It acts like a password for check-ins (only its hash is stored on the server).
-const TOKEN_KEY = "indigo_walkin_token";
-const readToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-const saveToken = (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* private mode: they'll use the form next time */ } };
-const clearToken = () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
-
 type Reward = "none" | "unclaimed" | "redeemed";
 type Done = {
   firstName: string;
   lastName: string;
   email: string;
   newGuest: boolean;
-  emailSent: boolean;
+  guestCode: string; // only for a guest who just unlocked the reward
   reward: Reward;
+  closed: boolean; // returning guest outside opening hours: the visit wasn't counted
   at: Date;
 };
 
@@ -61,29 +57,24 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
-  // "checking" until we know whether this browser has a saved token (avoids flashing the form).
+  // "checking" until we know whether this phone has checked in before (avoids flashing the form).
   const [checking, setChecking] = useState(true);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
 
-  // Returning guest: check in with the saved token, no form.
+  // Returning guest: this phone is remembered (lib/walkinDevice.ts), so no form.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const token = readToken();
-    if (!token) { setChecking(false); return; }
-    fetch("/api/walkins", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ venue, token }),
-    })
+    if (!isKnownDevice()) { setChecking(false); return; }
+    postReturningCheckIn(venue)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-          setDone({ firstName: data.firstName || "", lastName: "", email: "", newGuest: false, emailSent: false, reward: data.reward || "none", at: new Date() });
+          setDone({ firstName: data.firstName || "", lastName: "", email: "", newGuest: false, guestCode: "", reward: data.reward || "none", closed: !!data.closed, at: new Date() });
           requestAnimationFrame(() => doneRef.current?.focus());
         } else if (res.status === 401) {
-          clearToken(); // unknown device: fill in the form once more
+          void forgetDevice(); // unknown device: fill in the form once more
         } else {
           setServerError(data.message || "We couldn't check you in automatically. Please use the form.");
         }
@@ -125,14 +116,15 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         setServerError(data.message || "Something went wrong. Please try again.");
         return;
       }
-      if (data.deviceToken) saveToken(data.deviceToken);
+      if (data.deviceToken) saveWalkinToken(data.deviceToken);
       setDone({
         firstName: fields.firstName.trim(),
         lastName: fields.lastName.trim(),
         email: fields.email.trim(),
         newGuest: !!data.newGuest,
-        emailSent: !!data.emailSent,
+        guestCode: data.guestCode || "",
         reward: data.reward || "none",
+        closed: false,
         at: new Date(),
       });
       requestAnimationFrame(() => doneRef.current?.focus());
@@ -145,7 +137,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
 
   // "Not you?" / "Check in another guest": forget this browser's guest and show the form.
   function reset() {
-    clearToken();
+    void forgetDevice();
     setFields(EMPTY);
     setShowErrors(false);
     setServerError("");
@@ -183,17 +175,11 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
               style={{ borderRadius: "50% 50% 14px 14px / 40% 40% 14px 14px" }}
               className="mx-auto mt-8 h-auto w-full max-w-[236px] object-cover"
             />
-            <ClaimTicket name={`${done.firstName} ${done.lastName}`} issuedAt={done.at} />
-            {done.emailSent ? (
-              <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
-                <span className="font-semibold">Check your email.</span> We&apos;ve sent your reward card and how to claim it to{" "}
-                <span className="font-medium [overflow-wrap:anywhere]">{done.email}</span>. Show that email to your host on your next visit.
-              </p>
-            ) : (
-              <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
-                We couldn&apos;t send your reward email just now. Show this screen to your host on your next visit and they&apos;ll find your reward by name.
-              </p>
-            )}
+            <ClaimTicket name={`${done.firstName} ${done.lastName}`} guestCode={done.guestCode} issuedAt={done.at} />
+            <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
+              <span className="font-semibold">Give your Guest ID to your host on your next visit.</span> We&apos;re also emailing it to{" "}
+              <span className="font-medium [overflow-wrap:anywhere]">{done.email}</span>. Take a screenshot in case the email doesn&apos;t arrive.
+            </p>
           </>
         ) : (
           <>
@@ -202,9 +188,9 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
               Welcome back{done.firstName ? `, ${done.firstName}` : ""}!
             </h1>
             <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
-              We&apos;re glad to see you again.{" "}
+              {done.closed ? "We're closed right now. Scan again when we're open and we'll check you in." : "We're glad to see you again."}{" "}
               {done.reward === "unclaimed"
-                ? "Your complimentary appetizer is still waiting: show the reward email we sent you to your host."
+                ? "Your complimentary appetizer is still waiting: just give your host your name and phone number."
                 : "You've claimed your free appetizer already."}
             </p>
           </>
@@ -301,13 +287,21 @@ function Field(props: {
 }
 
 /** "Claim ticket" for the welcome reward: staff redeem it from the Walk-ins tab. */
-function ClaimTicket({ name, issuedAt }: { name: string; issuedAt: Date }) {
+function ClaimTicket({ name, guestCode, issuedAt }: { name: string; guestCode: string; issuedAt: Date }) {
   const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="relative mt-8 overflow-hidden rounded-[1.125rem] bg-night text-left text-plaster motion-safe:animate-paint-on motion-safe:[animation-delay:250ms]">
       <div className="px-6 pb-6 pt-6">
         <p className="font-display text-[1.875rem] font-semibold leading-[1.1]">Complimentary Appetizer</p>
         <p className="mt-2 text-sm text-vein">Indigo welcome reward. One per guest, valid on your next visit.</p>
+        {guestCode && (
+          <div className="mt-5">
+            <p className="text-sm text-vein">Your Guest ID</p>
+            {/* Long names get smaller type so the ID stays on one line. */}
+            <p className={`mt-0.5 font-bold leading-tight tracking-[0.02em] text-brass-300 [overflow-wrap:anywhere] ${guestCode.length <= 10 ? "text-[1.75rem]" : guestCode.length <= 13 ? "text-[1.3125rem]" : "text-base"}`}>{guestCode}</p>
+            {isSimpleGuestCode(guestCode) && <p className="mt-1 text-sm text-vein">Your first name and the last 4 digits of your phone number</p>}
+          </div>
+        )}
       </div>
       {/* Tear line, with the notches punched exactly on it. */}
       <div className="relative" aria-hidden>

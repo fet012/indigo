@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
 import { admin } from "@/lib/adminUi";
+import { downloadExport } from "@/lib/download";
 import SkeletonRows from "@/components/admin/SkeletonRows";
+import RewardLookup from "@/components/admin/RewardLookup";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 type WalkInRow = {
@@ -18,6 +20,7 @@ type WalkInRow = {
   customerType: "new" | "returning";
   reward: "none" | "unclaimed" | "redeemed";
   guestId?: string;
+  guestCode?: string; // Guest ID, e.g. "NGOZI-2222"
   birthdayReward: "none" | "unclaimed" | "redeemed";
 };
 
@@ -136,9 +139,18 @@ export default function WalkInsPanel() {
   const [redeeming, setRedeeming] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<WalkInRow | null>(null);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  async function exportExcel() {
+    setExporting(true);
+    setExportError("");
+    setExportError((await downloadExport(`/api/admin/walkins?${params}&format=xlsx`)) ?? "");
+    setExporting(false);
+  }
+
   // One reward per guest: on success, mark every row for that email as redeemed.
   async function redeem(w: WalkInRow) {
-    if (!confirm(`Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}? This can only be done once.`)) return;
+    if (!confirm(`Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}?${w.guestCode ? ` Check their Guest ID is ${w.guestCode}.` : ""} This can only be done once.`)) return;
     setRedeeming(w._id);
     try {
       const res = await fetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
@@ -189,11 +201,16 @@ export default function WalkInsPanel() {
           <h2 className={admin.h2}>Walk-ins</h2>
           <p className={admin.sub}>Guests who checked in with the QR code.</p>
         </div>
-        <a href={`/api/admin/walkins?${params}&format=csv`} className={admin.btn}>
+        <button onClick={exportExcel} disabled={exporting} className={admin.btn}>
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-          Export CSV
-        </a>
+          {exporting ? "Preparing…" : "Export Excel"}
+        </button>
       </div>
+      {exportError && <p role="alert" className="mb-6 text-sm font-semibold text-red-700">{exportError}</p>}
+
+      <RewardLookup
+        onRedeemed={(guestId, kind) => setRows((rs) => rs.map((r) => (r.guestId === guestId ? { ...r, [kind]: "redeemed" } : r)))}
+      />
 
       <div className="mb-6 space-y-3">
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -261,6 +278,7 @@ export default function WalkInsPanel() {
                       {w.firstName} {w.lastName}{" "}
                       <span className="font-semibold text-gray-700">({ordinal(w.visitNumber)} visit)</span>
                     </p>
+                    {w.guestCode && <p className={`${admin.ref} mr-2`}>{w.guestCode}</p>}
                     <button onClick={() => setHistoryFor(w)} className="mt-0.5 text-sm font-semibold text-[#4C01A0] underline underline-offset-2 hover:text-[#2D014F]">
                       Visit history
                     </button>

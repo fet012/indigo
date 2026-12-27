@@ -2,17 +2,20 @@
 // Button order (keep it):
 //   Normal (/):        View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table,
 //                      Leave a review, Merch (disabled, "Coming soon"), then the "Visiting us?…" line.
-//   QR (/?from=qr):    Get your free appetizer / Welcome back, check in, View menu, Connect to Wi-Fi,
+//   QR (/?from=qr):    Get your free appetizer / Welcome back (checks a returning guest in), View menu, Connect to Wi-Fi,
 //                      Reserve a table, Leave a review, Merch (disabled, "Coming soon").
 //   Both, after that:  Upcoming events, social icons, Privacy.
-// The rewards button (walk-in check-in) only appears for ?from=qr, i.e. the QR code at the entrance.
+// The rewards item only appears for ?from=qr, i.e. the QR code at the venue. For a phone that has
+// checked in before, opening that page logs the visit (components/links/RewardsLink.tsx).
 // The menu (/menu/) is a static folder served by Apache, outside this app: plain <a>, never a route.
 // Links and the ARTEND pop-up text live in lib/venue.config.ts.
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { appUrl } from "@/lib/unsubscribe";
 import { venueConfig } from "@/lib/venue.config";
+import { WALKIN_KNOWN_COOKIE } from "@/lib/walkinDevice";
 import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
 import WifiConnect from "@/components/links/WifiConnect";
@@ -143,7 +146,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
             <ul className="flex flex-col gap-3">
               {fromQr && (
                 <li>
-                  <RewardsLink href={links.rewards} className={primaryRow} />
+                  <RewardsLink href={links.rewards} className={primaryRow} known={cookies().has(WALKIN_KNOWN_COOKIE)} />
                 </li>
               )}
               <li>

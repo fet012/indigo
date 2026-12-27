@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
+import ExportDialog from "@/components/admin/ExportDialog";
 import NewReservationDialog from "@/components/admin/NewReservationDialog";
 import SkeletonRows from "@/components/admin/SkeletonRows";
 import BirthdayReward from "@/components/admin/BirthdayReward";
@@ -52,6 +53,8 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   const skipFirstFetch = useRef(initialBookings !== null);
   const [showNew, setShowNew] = useState(false);
   const [notice, setNotice] = useState("");
+  const [showExport, setShowExport] = useState(false);
+  const closeExport = useCallback(() => setShowExport(false), []);
   const closeNew = useCallback(() => setShowNew(false), []);
 
   // Search by phone, reference or email across all dates (server-side, debounced).
@@ -244,10 +247,10 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
               <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>
             </>
           )}
-          <a href="/api/admin/export" className={admin.btnOutline}>
+          <button onClick={() => setShowExport(true)} className={admin.btnOutline}>
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export data
-          </a>
+          </button>
           {!inSearch && (
             <button
               onClick={toggleOnline}
@@ -285,6 +288,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
       )}
 
       {notice && <p role="status" key={notice} className="motion-safe:animate-fade-up mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
+      {showExport && <ExportDialog onClose={closeExport} />}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
 
       {/* STATS */}

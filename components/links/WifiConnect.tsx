@@ -1,18 +1,18 @@
 "use client";
 // components/links/WifiConnect.tsx — "Connect to Wi-Fi" on the links page, QR version only.
-// Opens a sheet: a recognised device (Wi-Fi token, or the walk-in token from /welcome) skips
+// Opens a sheet: a recognised device (Wi-Fi token, or one that has checked in at /welcome) skips
 // straight to the network details; otherwise a short form (POST /api/wifi). Fully separate from
-// the welcome appetizer: no walk-in, no visit, no reward. The walk-in token is only read here.
+// the welcome appetizer: no walk-in, no visit, no reward. The check-in is only read here.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Sheet from "@/components/links/Sheet";
 import PhoneInput from "@/components/PhoneInput";
 import { WifiIcon } from "@/components/links/icons";
+import { isKnownDevice, readWalkinToken } from "@/lib/walkinDevice";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import { labelCls, fieldCls, btnPrimary, errorTextCls } from "@/lib/ui";
 
 const WIFI_TOKEN_KEY = "indigo_wifi_token";
-const WALKIN_TOKEN_KEY = "indigo_walkin_token"; // set by components/WalkInForm.tsx; never changed here
 
 type Wifi = { name: string; password: string } | null;
 type Stage = "checking" | "form" | "done";
@@ -38,24 +38,29 @@ export default function WifiConnect({ className, pageId }: { className: string; 
   const [wifi, setWifi] = useState<Wifi>(null);
   const close = useCallback(() => setOpen(false), []);
 
-  // On open: try a remembered device first (Wi-Fi token, then walk-in token). No visit is logged.
+  // On open: try a remembered device first (Wi-Fi token, then the check-in). No visit is logged.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     (async () => {
       setStage("checking");
-      for (const key of [WIFI_TOKEN_KEY, WALKIN_TOKEN_KEY]) {
-        const token = read(key);
-        if (!token) continue;
+      const wifiToken = read(WIFI_TOKEN_KEY);
+      const walkinToken = readWalkinToken();
+      const attempts = [
+        wifiToken && { token: wifiToken },
+        walkinToken ? { token: walkinToken } : isKnownDevice() && { device: true },
+      ];
+      for (const body of attempts) {
+        if (!body) continue;
         try {
-          const r = await postWifi({ token });
+          const r = await postWifi(body);
           if (cancelled) return;
           if (r.ok) {
             setWifi(r.data.wifi ?? null);
             setStage("done");
             return;
           }
-          if (r.status === 401 && key === WIFI_TOKEN_KEY) drop(WIFI_TOKEN_KEY);
+          if (r.status === 401 && body === attempts[0]) drop(WIFI_TOKEN_KEY);
         } catch {
           /* offline: fall through to the form */
         }

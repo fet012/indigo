@@ -16,6 +16,7 @@ import dbConnect from "@/lib/db";
 import Guest from "@/models/Guest";
 import { sendBirthdayEmail } from "@/lib/email";
 import { cronAuthError } from "@/lib/cron";
+import { ensureGuestCode } from "@/lib/guestCodeStore";
 import { BIRTHDAY_REWARD_DAYS } from "@/lib/rewards";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
       emailOptOut: { $ne: true },
       "birthdayReward.year": { $ne: year },
     })
-      .select("email firstName lastName phone")
+      .select("email firstName lastName phone guestCode")
       .lean();
     checked += guests.length;
 
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
         skipped++;
         continue;
       }
+      const guestCode = await ensureGuestCode(g); // quoted to claim the appetizer
       // Claim before sending so overlapping runs can't both email the same guest.
       const before: any = await Guest.findOneAndUpdate(
         { _id: g._id, "birthdayReward.year": { $ne: year } },
@@ -76,7 +78,7 @@ export async function GET(req: Request) {
       ).lean();
       if (!before) continue;
 
-      if (await sendBirthdayEmail(g, validUntil)) {
+      if (await sendBirthdayEmail({ ...g, guestCode }, validUntil)) {
         sent++;
       } else {
         failed++;

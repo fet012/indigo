@@ -15,10 +15,11 @@
   - Normal: View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table, Leave a review,
     Indigo by Fortys merch (disabled, "Coming soon"),
     then "Visiting us? Scan the QR code at the entrance to earn rewards."
-  - QR: Get your free appetizer ("Welcome back, check in" if `indigo_walkin_token` is in localStorage),
+  - QR: Get your free appetizer (a "Welcome back, <name>" panel with "Not you?" on a known phone),
     View menu, Connect to Wi-Fi, Reserve a table, Leave a review, Indigo by Fortys merch (disabled, "Coming soon").
   - Both: Upcoming events, social icons (Instagram, TikTok, X), Privacy.
-  - The page never logs a visit and never prefetches /welcome.
+  - QR version: for a phone that has checked in before, opening the page logs the visit (`RewardsLink.tsx`, server rules
+    below). The normal version never does. Never prefetch /welcome.
   - Modals use `components/links/Sheet.tsx` (portal to body, focus trap, page wrapper inert).
   - `/menu/` is a static folder served by Apache (public_html/menu), outside this app: plain `<a>`,
     **never add a /menu route**.
@@ -92,6 +93,20 @@
 - `components/admin/ReservationsPanel.tsx` caches loaded days and prefetches ±1 day; today's list is
   server-rendered via `lib/adminBookings.ts` (also used by `GET /api/admin/bookings`).
 
+- Reservations "Export data" (`components/admin/ExportDialog.tsx` → `GET /api/admin/export`, .xlsx): period, date field
+  (reservation date or booking-made date), status, subscribed only. Filter rules shared in `lib/exportFilters.ts`.
+- Walk-ins and Wi-Fi tabs mount (and fetch) the first time they are opened.
+- Any route that calls `populate("guestId")` must import `@/models/Guest`, or it fails on a freshly started server.
+
+- Walk-ins "Export Excel" (`GET /api/admin/walkins?format=xlsx`) follows the tab's filters. Both Excel exports use `lib/xlsx.ts`
+  (server) and `lib/download.ts` (browser). Wi-Fi is still CSV.
+
+## Speed (cPanel)
+- Passenger appears to stop the app when idle; waking it and reconnecting to Atlas took ~7s. `GET /api/health` pings MongoDB:
+  hit it from a cPanel cron every 4 minutes. `instrumentation.ts` opens the DB connection at startup and creates missing
+  indexes (`lib/indexes.ts`: add new models there; Mongoose's automatic index creation fails silently in this setup).
+- Each query costs ~0.2s from the host: run independent queries with `Promise.all`, and don't make guests wait for email.
+
 ## Scope: Indigo only
 - This codebase serves **Indigo by Fortys** only (indigobyfortys.com).
 - **Crobar by Fortys** (crobarlagos.com, walk-ins only, completely different design) will be a
@@ -107,17 +122,21 @@
 - Each walk-in is linked to the shared `Guest` record by email (`firstWalkInAt`/`lastWalkInAt`).
 - Phones are stored in E.164 via `lib/phone.ts` (shared by client and server).
 - Duplicate guard: same phone + venue within 10 minutes → treated as success, not saved.
-- Recurring visits: each form check-in returns a 32-char `deviceToken`; the page keeps it in
-  `localStorage` (`indigo_walkin_token`) and on the next scan POSTs `{ venue, token }` to `/api/walkins`
-  instead of showing the form ("Not you?" clears it). Only the SHA-256 hash is stored (`Guest.deviceToken`,
-  one device per guest: a new form check-in replaces it). Every visit (form or token) = one `WalkIn` doc
-  (token visits copy contact + consent from the guest's last one) + `Guest.visitHistory` entry + `visitCount` + 1.
+- Recurring visits: each form check-in issues a 32-char device token, kept in an HttpOnly cookie for 400 days
+  (`lib/walkinCookies.ts`; names and browser helpers in `lib/walkinDevice.ts`; also in localStorage for phones from before
+  the cookie). Scanning the QR code (links page) or opening /welcome then POSTs `{ venue, returning: true }`, no form.
+  "Not you?" = `DELETE /api/walkins`. Only the SHA-256 hash is stored (`Guest.deviceToken`, one device per guest: a new
+  form check-in replaces it).
+- What counts as a visit: automatic check-ins only during opening hours (`openNight()` in `lib/hours.ts`; otherwise
+  `closed: true`, nothing saved), and at most one per guest per night, form included. The form works at any hour.
+- Every visit = one `WalkIn` doc (automatic ones copy contact + consent from the guest's last one) +
+  `Guest.visitHistory` entry + `visitCount` + 1.
 - Walk-ins get exactly one email ever: the welcome reward card, on their first check-in.
 - Basic IP rate limit (MongoDB-backed, `lib/rateLimit.ts`): 30 per 10 min per IP (venue Wi-Fi is shared).
 - Consent is explicit (no default); store `consentAt` + `privacyVersion` (`lib/privacy.ts`).
   Bump `PRIVACY_POLICY_VERSION` whenever `/privacy` text changes.
 - Staff view: "Walk-ins" tab in `components/admin/WalkInsPanel.tsx`, data from
-  `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=csv`).
+  `app/api/admin/walkins/route.ts` (filter tags: date range + new/returning, search, `?format=xlsx`).
   Each row shows "(3rd visit)"; "Visit history" opens a dialog fed by `GET /api/admin/walkins/[id]/visits`.
 - Reuse existing styling from `app/reservations/page.tsx` (Tailwind + indigo tokens).
 ## Feature: Welcome reward (walk-ins)
@@ -130,6 +149,13 @@
   `public/images/appetizer.jpg`, absolute URL via `APP_URL`). Duplicate check-ins don't resend it.
 - Staff redeem from the Walk-ins tab → `PATCH /api/admin/walkins/[id]/redeem`, which pushes to
   `Guest.rewardsClaimed` only if no `welcome_appetizer` claim exists (one per guest). Helper: `lib/rewards.ts`.
+
+- **Guest ID** (`Guest.guestCode`, first name + last 4 phone digits, "NGOZI-2222"; more digits if taken; `lib/guestCode.ts`, `lib/guestCodeStore.ts`): every
+  walk-in guest has one, unique and permanent (older guests get theirs on their next check-in or birthday email). It is the
+  most prominent thing in the welcome and birthday emails and on the ticket. Staff type it in "Claim a reward" (Walk-ins tab,
+  `GET /api/admin/rewards?code=`). `/api/walkins` returns it only to the guest who just unlocked the reward: never on
+  "Welcome back", or typing someone else's email would reveal their ID.
+- The welcome email is sent without awaiting it; the ID is already on the guest's screen.
 
 ## Feature: Guest Wi-Fi (links page, QR version)
 - `components/links/WifiConnect.tsx` → `POST /api/wifi`. Form: first name, phone, email, required privacy

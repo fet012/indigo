@@ -46,6 +46,22 @@ const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 /** Today's date in Lagos as YYYY-MM-DD. */
 export const lagosTodayIso = (nowMs = Date.now()) => new Date(nowMs + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
 
+/**
+ * Tonight, if the venue is open right now, else null. Used to count walk-in visits once per night.
+ * `since` is the start of that calendar day in Lagos. Assumes closing at midnight or earlier.
+ */
+export function openNight(nowMs = Date.now()): { night: string; since: Date } | null {
+  const night = lagosTodayIso(nowMs);
+  const hours = hoursFor(night);
+  const now = new Date(nowMs + LAGOS_OFFSET_MS);
+  const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (!hours || mins < toMinutes(hours.open) || mins >= toMinutes(hours.close)) return null;
+  return { night, since: startOfLagosDay(nowMs) };
+}
+
+/** Midnight at the start of the current day in Lagos. */
+export const startOfLagosDay = (nowMs = Date.now()) => new Date(`${lagosTodayIso(nowMs)}T00:00:00+01:00`);
+
 const addDaysIso = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

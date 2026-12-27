@@ -20,7 +20,8 @@ async function dbConnect() {
     cached.promise = mongoose.connect(uri, {
       bufferCommands: false,
       maxPoolSize: 10, // per process; Atlas free/shared tiers allow ~500 connections in total
-      minPoolSize: 1,
+      // Kept open so parallel queries don't each wait for a new TLS connection to Atlas.
+      minPoolSize: 4,
       serverSelectionTimeoutMS: 10_000, // fail a request in 10s instead of hanging for 30s
       socketTimeoutMS: 45_000,
     });

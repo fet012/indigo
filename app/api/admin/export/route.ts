@@ -1,21 +1,19 @@
 // app/api/admin/export/route.ts
-// Staff-only Excel (.xlsx) export of every booking with its guest (marketing list).
-// Phone, Birthday and Reference are stored as text ("@") so Excel shows them exactly
-// (+2347089387489, 16/5) instead of scientific notation or dates. Party Size stays a number.
-// Cell values are written as plain values (never formulas), so guest-entered text can't run as one.
+// Staff-only Excel (.xlsx) export of bookings with their guests (marketing list). Filters come from
+// the query string (lib/exportFilters.ts): from, to, by=visit|created, status, subscribed=1.
 import { NextResponse } from "next/server";
-import ExcelJS from "exceljs";
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
+import "@/models/Guest"; // registers the model for populate(): without it the export fails on a fresh server
 import { getSession } from "@/lib/auth";
+import { bookingQuery, exportFilename, parseExportQuery } from "@/lib/exportFilters";
+import { xlsxResponse, type XlsxColumn } from "@/lib/xlsx";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
 // Same columns and order as the old CSV export.
-const COLUMNS: { header: string; key: string; width: number; text?: boolean; wrap?: boolean }[] = [
+const COLUMNS: XlsxColumn[] = [
   { header: "Reference", key: "reference", width: 14, text: true },
   { header: "Date", key: "date", width: 12 },
   { header: "Time", key: "time", width: 8 },
@@ -31,24 +29,28 @@ const COLUMNS: { header: string; key: string; width: number; text?: boolean; wra
   { header: "Notes", key: "notes", width: 48, wrap: true },
 ];
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
+  const filters = parseExportQuery(new URL(req.url).searchParams);
+  if ("error" in filters) return NextResponse.json({ message: filters.error }, { status: 400 });
+
   try {
     await dbConnect();
-    const bookings = await Booking.find({}).populate("guestId").lean();
+    const found: any[] = await Booking.find(bookingQuery(filters))
+      .select("reference date time partySize status occasion specialRequests guestId")
+      .populate("guestId", "firstName lastName email phone birthday emailOptOut")
+      .sort({ date: 1, time: 1 })
+      .lean();
+    const bookings = filters.subscribedOnly ? found.filter((b) => b.guestId && !b.guestId.emailOptOut) : found;
+    if (bookings.length === 0) {
+      return NextResponse.json({ code: "NO_MATCH", message: "No reservations match these filters." }, { status: 404 });
+    }
 
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = "Indigo by Fortys";
-    workbook.created = new Date();
-    const sheet = workbook.addWorksheet("Marketing", { views: [{ state: "frozen", ySplit: 1 }] });
-
-    sheet.columns = COLUMNS.map(({ header, key, width }) => ({ header, key, width }));
-
-    for (const b of bookings as any[]) {
+    const rows = bookings.map((b) => {
       const g = b.guestId;
-      sheet.addRow({
+      return {
         reference: String(b.reference ?? ""),
         date: b.date ?? "",
         time: b.time ?? "",
@@ -62,29 +64,9 @@ export async function GET() {
         birthday: g?.birthday?.day ? `${g.birthday.day}/${g.birthday.month}` : "",
         unsubscribed: g?.emailOptOut ? "Yes" : "No",
         notes: b.specialRequests || "",
-      });
-    }
-
-    // Text columns: "@" format on every cell (header included) so Excel never converts them.
-    COLUMNS.forEach((col, i) => {
-      const column = sheet.getColumn(i + 1);
-      if (col.text) column.numFmt = "@";
-      if (col.wrap) column.alignment = { wrapText: true, vertical: "top" };
+      };
     });
-
-    const header = sheet.getRow(1);
-    header.font = { bold: true };
-    header.alignment = { vertical: "middle" };
-    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
-
-    const buffer = await workbook.xlsx.writeBuffer();
-    return new NextResponse(buffer as ArrayBuffer, {
-      headers: {
-        "Content-Type": XLSX_TYPE,
-        "Content-Disposition": `attachment; filename="indigo-marketing-export.xlsx"`,
-        "Cache-Control": "no-store",
-      },
-    });
+    return await xlsxResponse({ sheetName: "Marketing", filename: exportFilename(filters), columns: COLUMNS, rows });
   } catch (err) {
     console.error("[admin] export failed:", err);
     return NextResponse.json({ message: "Export failed. Please try again." }, { status: 500 });

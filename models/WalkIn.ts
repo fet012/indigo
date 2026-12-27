@@ -51,6 +51,8 @@ const WalkInSchema = new Schema<IWalkIn>(
 WalkInSchema.index({ venue: 1, phone: 1, createdAt: -1 });
 // Dashboard listing by date range.
 WalkInSchema.index({ venue: 1, createdAt: -1 });
+// Returning device: the guest's latest visit.
+WalkInSchema.index({ guestId: 1, createdAt: -1 });
 // Repeat-visit counting.
 WalkInSchema.index({ venue: 1, email: 1 });
 

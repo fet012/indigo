@@ -10,6 +10,7 @@ export interface IGuest extends Document {
   visitCount: number; // +1 per walk-in visit (form check-in or recognised device)
   visitHistory: Array<{ venue: string; visitedAt: Date; walkInId?: mongoose.Types.ObjectId }>;
   deviceToken?: string; // SHA-256 of the token saved on the guest's phone (/welcome auto check-in)
+  guestCode?: string; // Guest ID said to claim rewards, e.g. "NGOZI2222" (lib/guestCode.ts); never changes
   noShowCount: number;
   vip: boolean;
   notes?: string;
@@ -50,6 +51,7 @@ const GuestSchema = new Schema<IGuest>(
     }],
     // Only the hash is stored, so a database leak can't be used to check in as a guest.
     deviceToken: { type: String, index: { unique: true, sparse: true } },
+    guestCode: { type: String, index: { unique: true, sparse: true } },
     noShowCount: { type: Number, default: 0 },
     vip: { type: Boolean, default: false },
     notes: String,

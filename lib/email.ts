@@ -4,6 +4,7 @@ import path from "path";
 import dbConnect from "@/lib/db";
 import Guest from "@/models/Guest";
 import { venueConfig } from "@/lib/venue.config";
+import { formatGuestCode, isSimpleGuestCode } from "@/lib/guestCode";
 import { appUrl, unsubscribeOneClickUrl, unsubscribePageUrl } from "@/lib/unsubscribe";
 
 const escapeHtml = (s: unknown) =>
@@ -187,6 +188,18 @@ function detailsTable(rows: [string, unknown][]) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 28px;border-bottom:1px solid ${C.rule}">${tr}</table>`;
 }
 
+/** The Guest ID, as the most prominent thing in a reward email: guests say it to claim the reward. */
+function guestCodeBox(code: string) {
+  // Long names get smaller type so the ID stays on one line on a phone.
+  const size = code.length <= 9 ? 30 : code.length <= 12 ? 23 : 16;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr>
+            <td style="background:${C.page};border:2px solid ${C.accent};border-radius:4px;padding:20px 12px;text-align:center">
+              <p style="margin:0 0 6px;font-family:${SANS};font-size:14px;font-weight:bold;color:${C.ink}">Your Guest ID</p>
+              <p style="margin:0;font-family:${SANS};font-size:${size}px;line-height:1.2;font-weight:bold;letter-spacing:1px;color:${C.accent}">${escapeHtml(formatGuestCode(code))}</p>
+              ${isSimpleGuestCode(code) ? `<p style="margin:8px 0 0;font-family:${SANS};font-size:13px;color:${C.muted}">Your first name and the last 4 digits of your phone number</p>` : ""}
+            </td></tr></table>`;
+}
+
 const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const fmtTime = (t: string) => {
@@ -270,7 +283,7 @@ export async function sendThankYouEmail(booking: any, guest: any) {
  * guest's birthday. "marketing": guests who unsubscribed don't get it.
  * `validUntil` is the last moment the reward can be redeemed (end of day, Lagos time).
  */
-export async function sendBirthdayEmail(guest: { email: string; firstName: string; lastName: string }, validUntil: Date) {
+export async function sendBirthdayEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, validUntil: Date) {
   const until = validUntil.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long" });
   const image = `${appUrl()}/images/appetizer.jpg`;
   const result = await sendEmail({
@@ -285,15 +298,16 @@ export async function sendBirthdayEmail(guest: { email: string; firstName: strin
           </p>
           <p style="margin:0 0 4px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.muted};text-align:center">Birthday reward</p>
           <p style="margin:0 0 20px;font-family:${SERIF};font-size:22px;color:${C.ink};text-align:center">Complimentary appetizer</p>
+          ${guestCodeBox(guest.guestCode)}
           ${detailsTable([
             ["Guest", `${guest.firstName} ${guest.lastName}`],
             ["Valid until", until],
             ["Limit", "One per guest"],
           ])}
           <p style="margin:0 0 8px;font-family:${SANS};font-size:15px;font-weight:bold;color:${C.ink}">How to claim it</p>
-          ${p(`Visit us by ${escapeHtml(until)} and show this email to your host before you order.`)}
+          ${p(`Visit us by ${escapeHtml(until)} and give your host your Guest ID, <strong>${escapeHtml(formatGuestCode(guest.guestCode))}</strong>, before you order.`)}
           ${p(`Celebrating with friends? ${link(`${appUrl()}/reservations`, "Reserve your table")}.`, "margin:0")}`,
-      "Your birthday appetizer is on us this week."
+      `Your Guest ID is ${formatGuestCode(guest.guestCode)}. Your birthday appetizer is on us this week.`
     ),
   });
   return result === "sent";
@@ -303,7 +317,7 @@ export async function sendBirthdayEmail(guest: { email: string; firstName: strin
  * Welcome reward for a first-time walk-in (sent by POST /api/walkins when the guest is new).
  * Transactional: the guest just asked for it at check-in. Staff redeem it from the Walk-ins tab.
  */
-export async function sendWelcomeRewardEmail(guest: { email: string; firstName: string; lastName: string }, issuedAt: Date) {
+export async function sendWelcomeRewardEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, issuedAt: Date) {
   const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
   const image = `${appUrl()}/images/appetizer.jpg`;
   const result = await sendEmail({
@@ -318,15 +332,16 @@ export async function sendWelcomeRewardEmail(guest: { email: string; firstName: 
           </p>
           <p style="margin:0 0 4px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.muted};text-align:center">Welcome reward</p>
           <p style="margin:0 0 20px;font-family:${SERIF};font-size:22px;color:${C.ink};text-align:center">Complimentary appetizer</p>
+          ${guestCodeBox(guest.guestCode)}
           ${detailsTable([
             ["Guest", `${guest.firstName} ${guest.lastName}`],
             ["Issued", issued],
             ["Valid", "Your next visit · one per guest"],
           ])}
           <p style="margin:0 0 8px;font-family:${SANS};font-size:15px;font-weight:bold;color:${C.ink}">How to claim it</p>
-          ${p("On your next visit, show this email to your host before you order.")}
+          ${p(`On your next visit, give your host your Guest ID, <strong>${escapeHtml(formatGuestCode(guest.guestCode))}</strong>, before you order.`)}
           ${p(`The reward is linked to ${escapeHtml(guest.email)} and your phone number, and can be used once.`, `font-size:14px;color:${C.muted};margin:0`)}`,
-      "Your next appetizer is on us. Show this email to your host."
+      `Your Guest ID is ${formatGuestCode(guest.guestCode)}. Your next appetizer is on us.`
     ),
   });
   return result === "sent";

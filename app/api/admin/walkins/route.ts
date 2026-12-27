@@ -1,5 +1,5 @@
 // app/api/admin/walkins/route.ts
-// Staff-only. GET returns walk-ins as JSON, or as a CSV download with ?format=csv.
+// Staff-only. GET returns walk-ins as JSON, or as an Excel download with ?format=xlsx.
 // Query params:
 //   range  today | yesterday | 7d | 30d | all   (default today, Lagos time)
 //   type   all | new | returning                 (default all)
@@ -12,7 +12,8 @@ import { getSession } from "@/lib/auth";
 import { parseRange, rangeBounds } from "@/lib/dateRange";
 import { formatBirthday } from "@/lib/birthday";
 import { welcomeRewardStatus, birthdayRewardStatus } from "@/lib/rewards";
-import { csvCell } from "@/lib/csv";
+import { formatGuestCode } from "@/lib/guestCode";
+import { xlsxResponse, type XlsxColumn } from "@/lib/xlsx";
 
 const VENUE = "indigo";
 const MAX_ROWS = 5000;
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
       { $match: { venue: VENUE, email: { $in: emails } } },
       { $group: { _id: "$email", times: { $push: "$createdAt" } } },
     ]),
-    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt birthdayReward rewardsClaimed").lean(),
+    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt birthdayReward rewardsClaimed guestCode").lean(),
   ]);
   const timesByEmail = new Map<string, number[]>(
     visitTimes.map((v: any) => [v._id, v.times.map((t: Date) => new Date(t).getTime())])
@@ -84,6 +85,7 @@ export async function GET(req: Request) {
       birthday: formatBirthday(g?.birthday ?? w.birthday),
       unsubscribed: !!g?.emailOptOut,
       reward: welcomeRewardStatus(g),
+      guestCode: g?.guestCode ? formatGuestCode(g.guestCode) : undefined,
       guestId: g?._id ? String(g._id) : undefined,
       birthdayReward: birthdayRewardStatus(g),
     };
@@ -91,8 +93,16 @@ export async function GET(req: Request) {
 
   const filtered = type === "all" ? rows : rows.filter((r) => r.customerType === type);
 
-  if (format === "csv") {
-    return csvResponse(filtered, range);
+  if (format === "xlsx") {
+    if (filtered.length === 0) {
+      return NextResponse.json({ code: "NO_MATCH", message: "No walk-ins match these filters." }, { status: 404 });
+    }
+    try {
+      return await exportResponse(filtered, range);
+    } catch (err) {
+      console.error("[admin] walk-ins export failed:", err);
+      return NextResponse.json({ message: "Export failed. Please try again." }, { status: 500 });
+    }
   }
 
   return NextResponse.json({
@@ -115,35 +125,46 @@ function lagos(date: Date, opts: Intl.DateTimeFormatOptions) {
   return new Date(date).toLocaleString("en-GB", { timeZone: "Africa/Lagos", ...opts });
 }
 
-function csvResponse(rows: any[], range: string) {
-  const headers = [
-    "Date", "Time", "First Name", "Last Name", "Email", "Phone",
-    "Total Visits", "Customer Type", "Has Reserved Before", "Consent Given At",
-    "Birthday", "Unsubscribed", "Welcome Reward",
-  ];
-  const lines = rows.map((r) =>
-    [
-      lagos(r.createdAt, { year: "numeric", month: "2-digit", day: "2-digit" }),
-      lagos(r.createdAt, { hour: "2-digit", minute: "2-digit" }),
-      r.firstName,
-      r.lastName,
-      r.email,
-      r.phone,
-      r.visits,
-      r.customerType === "new" ? "New" : "Returning",
-      r.hasBooked ? "Yes" : "No",
-      new Date(r.consentAt).toISOString(),
-      r.birthday,
-      r.unsubscribed ? "Yes" : "No",
-      r.reward === "unclaimed" ? "Unclaimed" : r.reward === "redeemed" ? "Redeemed" : "",
-    ].map(csvCell).join(",")
-  );
-  const today = new Date().toISOString().split("T")[0];
-  // Leading BOM so Excel opens names with accents correctly.
-  return new NextResponse("﻿" + [headers.join(","), ...lines].join("\r\n"), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="indigo-walkins-${range}-${today}.csv"`,
-    },
+const COLUMNS: XlsxColumn[] = [
+  { header: "Date", key: "date", width: 12, text: true },
+  { header: "Time", key: "time", width: 8, text: true },
+  { header: "First Name", key: "firstName", width: 16 },
+  { header: "Last Name", key: "lastName", width: 16 },
+  { header: "Email", key: "email", width: 32 },
+  { header: "Phone", key: "phone", width: 18, text: true },
+  { header: "Guest ID", key: "guestCode", width: 20, text: true },
+  { header: "Total Visits", key: "visits", width: 12 },
+  { header: "Customer Type", key: "customerType", width: 15 },
+  { header: "Has Reserved Before", key: "hasBooked", width: 21 },
+  { header: "Consent Given At", key: "consentAt", width: 19, text: true },
+  { header: "Birthday", key: "birthday", width: 14, text: true },
+  { header: "Unsubscribed", key: "unsubscribed", width: 14 },
+  { header: "Welcome Reward", key: "reward", width: 17 },
+];
+
+function exportResponse(rows: any[], range: string) {
+  // YYYY-MM-DD, like the reservations export, so sorting the column in Excel sorts by date.
+  const day = (d: Date) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  const time = (d: Date) => lagos(d, { hour: "2-digit", minute: "2-digit" });
+  return xlsxResponse({
+    sheetName: "Walk-ins",
+    filename: `indigo-walkins-${range}-${day(new Date())}.xlsx`,
+    columns: COLUMNS,
+    rows: rows.map((r) => ({
+      date: day(r.createdAt),
+      time: time(r.createdAt),
+      firstName: r.firstName,
+      lastName: r.lastName,
+      email: r.email,
+      phone: r.phone,
+      guestCode: r.guestCode ?? "",
+      visits: r.visits,
+      customerType: r.customerType === "new" ? "New" : "Returning",
+      hasBooked: r.hasBooked ? "Yes" : "No",
+      consentAt: `${day(r.consentAt)} ${time(r.consentAt)}`,
+      birthday: r.birthday ?? "",
+      unsubscribed: r.unsubscribed ? "Yes" : "No",
+      reward: r.reward === "unclaimed" ? "Unclaimed" : r.reward === "redeemed" ? "Redeemed" : "",
+    })),
   });
 }

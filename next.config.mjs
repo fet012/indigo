@@ -18,6 +18,10 @@ const nextConfig = {
   // `public/` to `.next/standalone/public` and `.next/static` to `.next/standalone/.next/static`.
   output: "standalone",
   poweredByHeader: false,
+  experimental: {
+    // Runs instrumentation.ts at startup (connects to MongoDB before the first request).
+    instrumentationHook: true,
+  },
   images: {
     // Serve photos as-is. The optimiser needs `sharp` and a lot of RAM per resize, which cPanel's
     // shared Node hosting often can't provide. Keep files in public/images compressed by hand.

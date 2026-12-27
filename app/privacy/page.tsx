@@ -48,6 +48,10 @@ export default function PrivacyPage() {
             <li>Details you choose to share, such as your birthday (day and month only), occasion, dietary notes and special requests.</li>
             <li>The dates of your reservations and visits.</li>
             <li>
+              If you check in with our QR code: a random code, saved in a cookie on your phone for up to 400 days, so that
+              scanning the QR code again records your visit without the form. Tap &ldquo;Not you?&rdquo; to remove it.
+            </li>
+            <li>
               If you sign up for our guest Wi-Fi: your first name, phone number and email address, the time you signed
               up, whether you asked to hear about events and offers, and a random code saved on your device so you
               don&apos;t have to sign up again.
