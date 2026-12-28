@@ -17,8 +17,12 @@
     then "Visiting us? Scan the QR code at the entrance to earn rewards."
   - QR: Get your free appetizer (a "Welcome back, <name>" panel with "Not you?" on a known phone),
     View menu, Connect to Wi-Fi, Reserve a table, Leave a review, Indigo by Fortys merch (disabled, "Coming soon").
+  - Desktop (1024px and up) is separate markup, `components/links/DesktopHome.tsx`: one screen with the bar photo, a solid name + hours
+    panel, the next event, and one bar of buttons (`DesktopActions.tsx`: Reserve, menu, review; only the first is brass; QR puts the
+    appetizer first and adds Wi-Fi). Below 1024px stays the vertical list, which the owner wants unchanged.
+    Both layouts are in the HTML, so anything that sends or loads lives in one shared provider (`CheckIn.tsx`, `EventsProvider`).
   - Both: Upcoming events, social icons (Instagram, TikTok, X), Privacy.
-  - QR version: for a phone that has checked in before, opening the page logs the visit (`RewardsLink.tsx`, server rules
+  - QR version: for a phone that has checked in before, opening the page logs the visit (`CheckIn.tsx`, server rules
     below). The normal version never does. Never prefetch /welcome.
   - Modals use `components/links/Sheet.tsx` (portal to body, focus trap, page wrapper inert).
   - `/menu/` is a static folder served by Apache (public_html/menu), outside this app: plain `<a>`,
@@ -88,7 +92,9 @@
 - Original layout (sidebar, white cards, purple accents) but system font (`font-admin`) and
   high-contrast text; phone / email / reference use `admin.phone|email|ref`. Classes in `lib/adminUi.ts`.
   No guest-facing display fonts (Cormorant) in the dashboard.
-- Top search bar: `GET /api/admin/bookings?q=` → `searchBookings()` (reference, email, phone; all dates).
+- Top search bar (`components/admin/GuestSearch.tsx`): suggestions from 2 letters by name, phone, email, reference or Guest ID
+  (accents ignored); rules in `lib/guestSearch.ts`, `GET /api/admin/suggest?q=` → `suggestGuests()`. Picking a guest shows their
+  reservations (`GET /api/admin/bookings?guest=`), or the Walk-ins tab if they have none; Enter searches the text (`?q=`).
 - Staff passwords: `npm run seed:admin` (create) / `npm run seed:admin -- --reset` (reset password).
 - `components/admin/ReservationsPanel.tsx` caches loaded days and prefetches ±1 day; today's list is
   server-rendered via `lib/adminBookings.ts` (also used by `GET /api/admin/bookings`).

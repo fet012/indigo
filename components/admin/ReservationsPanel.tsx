@@ -6,6 +6,7 @@ import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
 import ExportDialog from "@/components/admin/ExportDialog";
+import GuestSearch from "@/components/admin/GuestSearch";
 import NewReservationDialog from "@/components/admin/NewReservationDialog";
 import SkeletonRows from "@/components/admin/SkeletonRows";
 import BirthdayReward from "@/components/admin/BirthdayReward";
@@ -43,7 +44,11 @@ type Closure = { date: string; closed: boolean; closedBy?: string; closedAt?: st
 const fmtClock = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export default function ReservationsPanel({ today, initialBookings }: { today: string; initialBookings: AdminBooking[] | null }) {
+export default function ReservationsPanel({ today, initialBookings, onOpenWalkIns }: {
+  today: string;
+  initialBookings: AdminBooking[] | null;
+  onOpenWalkIns: (email: string) => void; // a guest with no reservations was picked in the search bar
+}) {
   const cache = useRef(new Map<string, AdminBooking[]>(initialBookings ? [[today, initialBookings]] : []));
   const [date, setDate] = useState(today);
   const [bookings, setBookings] = useState<AdminBooking[] | null>(initialBookings);
@@ -57,24 +62,27 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   const closeExport = useCallback(() => setShowExport(false), []);
   const closeNew = useCallback(() => setShowNew(false), []);
 
-  // Search by phone, reference or email across all dates (server-side, debounced).
+  // Search across all dates. `search` is the text in the bar (suggestions: GuestSearch); the table only
+  // changes once staff pick a guest or press Enter (`searched`).
   const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState<{ label: string; query: string } | null>(null);
   const [results, setResults] = useState<AdminBooking[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const searchTerm = search.trim();
+  const [searchFailed, setSearchFailed] = useState(false);
   useEffect(() => {
-    if (searchTerm.length < 3) { setResults(null); setSearching(false); return; }
+    setResults(null);
+    setSearchFailed(false);
+    if (!searched) { setSearching(false); return; }
     const ctrl = new AbortController();
     setSearching(true);
-    const t = setTimeout(() => {
-      fetch(`/api/admin/bookings?q=${encodeURIComponent(searchTerm)}`, { signal: ctrl.signal, cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => setResults(d.bookings || []))
-        .catch(() => { if (!ctrl.signal.aborted) setResults([]); })
-        .finally(() => { if (!ctrl.signal.aborted) setSearching(false); });
-    }, 300);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [searchTerm]);
+    fetch(`/api/admin/bookings?${searched.query}`, { signal: ctrl.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setResults(d.bookings || []))
+      .catch(() => { if (!ctrl.signal.aborted) setSearchFailed(true); })
+      .finally(() => { if (!ctrl.signal.aborted) setSearching(false); });
+    return () => ctrl.abort();
+  }, [searched]);
+  const clearSearch = () => { setSearch(""); setSearched(null); };
 
   function onCreated(createdDate: string, reference: string) {
     setShowNew(false);
@@ -202,25 +210,24 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
   // Same rule as the online booking limit: only "confirmed" and "seated" use capacity.
   const capacity = venueConfig.booking.dailyCapacity;
   const capacityUsed = list.filter((b) => b.status === "confirmed" || b.status === "seated").reduce((sum, b) => sum + b.partySize, 0);
-  const inSearch = searchTerm.length >= 3;
+  const inSearch = !!searched;
   const rows = inSearch ? results ?? [] : list;
 
   return (
     <>
-      {/* SEARCH: phone, reference or email, across all dates */}
-      <div className="relative mb-6">
-        <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
-        </svg>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by phone number, reference code (IND-…) or email"
-          aria-label="Search reservations by phone, reference or email"
-          className={`${admin.input} w-full py-3.5 pl-12 text-base`}
-        />
-      </div>
+      {/* SEARCH: name, phone, email, reference or Guest ID, across all dates */}
+      <GuestSearch
+        value={search}
+        onChange={(text) => { setSearch(text); if (!text.trim()) setSearched(null); }}
+        today={today}
+        loaded={list}
+        onPick={(g) => {
+          if (!g.booking) { clearSearch(); onOpenWalkIns(g.email); return; }
+          setSearch(g.name);
+          setSearched({ label: g.name, query: `guest=${g.guestId}` });
+        }}
+        onSearch={(text) => setSearched({ label: text, query: `q=${encodeURIComponent(text)}` })}
+      />
 
       {/* HEADER */}
       <div className="mb-6 flex flex-col justify-between gap-4 2xl:flex-row 2xl:items-center">
@@ -228,13 +235,13 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
           <h2 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h2>
           <p className={admin.sub}>
             {inSearch
-              ? searching ? "Searching all dates…" : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searchTerm}” across all dates`
+              ? searching ? "Searching all dates…" : searchFailed ? "The search didn't go through." : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searched?.label}” across all dates`
               : <>{fmtDate(date)}{loading && bookings && <span className="ml-2 font-medium text-gray-700">Updating…</span>}</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {inSearch ? (
-            <button onClick={() => setSearch("")} className={admin.btnOutline}>Clear search</button>
+            <button onClick={clearSearch} className={admin.btnOutline}>Clear search</button>
           ) : (
             <>
               <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day"><Arrow d="M15 19l-7-7 7-7" /></button>
@@ -330,7 +337,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
                 <SkeletonRows cols={5} label="Loading reservations…" />
               ) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">
-                  {inSearch ? "No reservations match that phone, reference or email." : "No reservations found for this date."}
+                  {inSearch ? (searchFailed ? "Search isn't working right now. Check your connection and try again." : "No reservations match that name, phone, email or reference.") : "No reservations found for this date."}
                 </td></tr>
               ) : (
                 rows.map((b) => (
@@ -338,7 +345,7 @@ export default function ReservationsPanel({ today, initialBookings }: { today: s
                     <td className={`${admin.td} whitespace-nowrap`}>
                       <p className="text-[15px] font-bold text-gray-950">{fmtTime(b.time)}</p>
                       {inSearch && (
-                        <button onClick={() => { setSearch(""); setDate(b.date); }} className="mt-0.5 text-xs font-semibold text-[#4C01A0] underline underline-offset-2">
+                        <button onClick={() => { clearSearch(); setDate(b.date); }} className="mt-0.5 text-xs font-semibold text-[#4C01A0] underline underline-offset-2">
                           {fmtShortDate(b.date)}
                         </button>
                       )}

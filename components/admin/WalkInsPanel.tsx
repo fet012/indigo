@@ -126,11 +126,12 @@ function Tag({ active, onClick, children }: { active: boolean; onClick: () => vo
   );
 }
 
-export default function WalkInsPanel() {
-  const [range, setRange] = useState<RangeKey>("today");
+/** `initialSearch`: opened from the search bar for one guest, so show all their check-ins. */
+export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: string }) {
+  const [range, setRange] = useState<RangeKey>(initialSearch ? "all" : "today");
   const [type, setType] = useState<TypeKey>("all");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [query, setQuery] = useState(initialSearch);
   const [rows, setRows] = useState<WalkInRow[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [truncated, setTruncated] = useState(false);

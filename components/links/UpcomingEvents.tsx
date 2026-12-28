@@ -1,11 +1,13 @@
 "use client";
 // components/links/UpcomingEvents.tsx — "Upcoming events" on the links page (both versions).
+// EventsProvider loads the file once and owns the flyer sheet; UpcomingEvents is the phone section,
+// NextEvent and AllEvents are the desktop ones.
 // Reads /events/events.json in the browser, never cached. /events is a static folder in
 // public_html served by Apache (like /menu): never add an /events route or public/events here.
 // Format: [{ "title": "", "date": "YYYY-MM-DD", "image": "/events/flyer.jpg", "link": "" }]
 // date and link are optional; events whose date has passed (Lagos time) are hidden.
 /* eslint-disable @next/next/no-img-element -- flyers are served by Apache, outside the app's images */
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import Sheet from "@/components/links/Sheet";
 
 type EventItem = { title: string; date?: string; image: string; link?: string };
@@ -45,7 +47,12 @@ function parseEvents(raw: unknown): EventItem[] {
   return items.sort((a, b) => (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99"));
 }
 
-export default function UpcomingEvents({ pageId }: { pageId: string }) {
+const EventsContext = createContext<{ state: State; view: (ev: EventItem) => void }>({ state: { status: "loading" }, view: () => {} });
+
+const flyerLabel = (ev: EventItem) =>
+  `Open flyer${ev.title ? `: ${ev.title}` : ""}${ev.date ? `, ${formatDate(ev.date)}` : ""}`;
+
+export function EventsProvider({ pageId, children }: { pageId: string; children: React.ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
   // `active` is kept while the sheet closes, so the flyer doesn't vanish before the sheet does.
   const [active, setActive] = useState<EventItem | null>(null);
@@ -64,44 +71,11 @@ export default function UpcomingEvents({ pageId }: { pageId: string }) {
     return () => { cancelled = true; };
   }, []);
 
+  const view = (ev: EventItem) => { setActive(ev); setViewing(true); };
+
   return (
-    <section aria-labelledby="events-title" className="mt-10">
-      <h2 id="events-title" className="font-display text-[1.75rem] font-semibold leading-tight text-plaster">Upcoming events</h2>
-
-      {state.status === "loading" && (
-        <p className="mt-3 text-sm text-vein" role="status">Loading events…</p>
-      )}
-      {state.status === "empty" && (
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-vein">Nothing on the calendar yet. Check back soon.</p>
-      )}
-      {state.status === "ready" && (
-        <ul
-          className="-mx-4 mt-4 flex scrollbar-none snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 motion-safe:animate-fade-in"
-          aria-label="Event flyers, swipe for more"
-        >
-          {state.events.map((ev, i) => (
-            <li key={`${ev.image}-${i}`} className={`shrink-0 snap-start ${state.events.length === 1 ? "w-full" : "w-[72%] sm:w-[62%]"}`}>
-              <button
-                type="button"
-                onClick={() => { setActive(ev); setViewing(true); }}
-                className="group block w-full rounded-2xl text-left"
-                aria-label={`Open flyer${ev.title ? `: ${ev.title}` : ""}${ev.date ? `, ${formatDate(ev.date)}` : ""}`}
-              >
-                <span className="block aspect-[4/5] overflow-hidden rounded-2xl border border-plaster/[0.16] bg-night-raised">
-                  <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-settle motion-safe:group-hover:scale-[1.03]" />
-                </span>
-                {(ev.title || ev.date) && (
-                  <span className="mt-2 block px-1">
-                    {ev.title && <span className="block text-[0.9375rem] font-medium leading-snug text-plaster">{ev.title}</span>}
-                    {ev.date && <span className="mt-0.5 block text-sm text-vein">{formatDate(ev.date)}</span>}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
+    <EventsContext.Provider value={{ state, view }}>
+      {children}
       <Sheet
         open={viewing}
         onClose={() => setViewing(false)}
@@ -127,6 +101,96 @@ export default function UpcomingEvents({ pageId }: { pageId: string }) {
           </div>
         )}
       </Sheet>
+    </EventsContext.Provider>
+  );
+}
+
+export default function UpcomingEvents() {
+  const { state, view } = useContext(EventsContext);
+  return (
+    <section aria-labelledby="events-title" className="mt-10">
+      <h2 id="events-title" className="font-display text-[1.75rem] font-semibold leading-tight text-plaster">Upcoming events</h2>
+
+      {state.status === "loading" && (
+        <p className="mt-3 text-sm text-vein" role="status">Loading events…</p>
+      )}
+      {state.status === "empty" && (
+        <p className="mt-3 text-[0.9375rem] leading-relaxed text-vein">Nothing on the calendar yet. Check back soon.</p>
+      )}
+      {state.status === "ready" && (
+        <ul
+          className="-mx-4 mt-4 flex scrollbar-none snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 motion-safe:animate-fade-in"
+          aria-label="Event flyers, swipe for more"
+        >
+          {state.events.map((ev, i) => (
+            <li key={`${ev.image}-${i}`} className={`shrink-0 snap-start ${state.events.length === 1 ? "w-full" : "w-[72%] sm:w-[62%]"}`}>
+              <button
+                type="button"
+                onClick={() => view(ev)}
+                className="group block w-full rounded-2xl text-left"
+                aria-label={flyerLabel(ev)}
+              >
+                <span className="block aspect-[4/5] overflow-hidden rounded-2xl border border-plaster/[0.16] bg-night-raised">
+                  <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-settle motion-safe:group-hover:scale-[1.03]" />
+                </span>
+                {(ev.title || ev.date) && (
+                  <span className="mt-2 block px-1">
+                    {ev.title && <span className="block text-[0.9375rem] font-medium leading-snug text-plaster">{ev.title}</span>}
+                    {ev.date && <span className="mt-0.5 block text-sm text-vein">{formatDate(ev.date)}</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Desktop: the next event's card over the right of the photo. Nothing while loading or when there is none. */
+export function NextEvent() {
+  const { state, view } = useContext(EventsContext);
+  if (state.status !== "ready") return null;
+  const ev = state.events[0];
+  return (
+    <aside aria-label="Next event" className="relative m-6 flex w-[clamp(12rem,17vw,17rem)] flex-col self-end rounded-2xl bg-night p-3 motion-safe:animate-fade-in xl:m-8">
+      <button type="button" onClick={() => view(ev)} aria-label={flyerLabel(ev)} className="group block w-full rounded-xl text-left">
+        <span className="block aspect-[4/5] max-h-[max(8rem,calc(100dvh-30rem))] w-full overflow-hidden rounded-xl bg-night-raised">
+          <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-settle motion-safe:group-hover:scale-[1.03]" />
+        </span>
+        <span className="mt-3 block px-1 text-sm text-brass-300">{ev.date ? formatDate(ev.date) : "Coming up"}</span>
+        <span className="mt-0.5 line-clamp-2 px-1 text-base font-semibold leading-snug text-plaster underline-offset-4 group-hover:underline">{ev.title || "Upcoming event"}</span>
+      </button>
+      {state.events.length > 1 && (
+        <a href="#all-events" className="mt-1 inline-flex min-h-[44px] items-center self-start rounded-md px-1 text-sm text-vein underline underline-offset-4 hover:text-plaster">
+          See all {state.events.length} events
+        </a>
+      )}
+    </aside>
+  );
+}
+
+/** Desktop: every event, below the first screen. Only when there is more than the one already shown. */
+export function AllEvents() {
+  const { state, view } = useContext(EventsContext);
+  if (state.status !== "ready" || state.events.length < 2) return null;
+  return (
+    <section id="all-events" aria-labelledby="all-events-title" className="px-8 pb-16 pt-14 xl:px-10">
+      <h2 id="all-events-title" className="font-display text-[2.5rem] font-semibold leading-tight text-plaster">Upcoming events</h2>
+      <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(14rem,17rem))] gap-x-6 gap-y-10">
+        {state.events.map((ev, i) => (
+          <li key={`${ev.image}-${i}`}>
+            <button type="button" onClick={() => view(ev)} aria-label={flyerLabel(ev)} className="group block w-full rounded-2xl text-left">
+              <span className="block aspect-[4/5] overflow-hidden rounded-2xl bg-night-raised">
+                <img src={ev.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-settle motion-safe:group-hover:scale-[1.03]" />
+              </span>
+              {ev.title && <span className="mt-3 block text-lg font-semibold leading-snug text-plaster">{ev.title}</span>}
+              {ev.date && <span className="mt-0.5 block text-[0.9375rem] text-vein">{formatDate(ev.date)}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

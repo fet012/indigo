@@ -2,57 +2,15 @@
 // components/links/RewardsLink.tsx — first item on the links page, only rendered for ?from=qr.
 //   - New phone: the "Get your free appetizer" button, to the check-in form on /welcome. A plain <a>,
 //     so Next never prefetches /welcome.
-//   - Phone that has checked in before: opening the page IS the check-in. The server only counts it
-//     during opening hours and once per night (POST /api/walkins).
-import { useEffect, useRef, useState } from "react";
+//   - Phone that has checked in before: the check-in's status (components/links/CheckIn.tsx does it).
+import { useCheckIn } from "@/components/links/CheckIn";
 import { GiftIcon } from "@/components/links/icons";
-import { lagosTodayIso } from "@/lib/hours";
-import { forgetDevice, isKnownDevice, postReturningCheckIn, readNight, saveNight } from "@/lib/walkinDevice";
 
-type State =
-  | { stage: "new" }
-  | { stage: "checking" }
-  | { stage: "in"; firstName: string; rewardWaiting: boolean }
-  | { stage: "closed"; firstName: string }
-  | { stage: "failed" }; // offline or server error: offer the button to /welcome instead
-
-/** `known`: the server saw this phone's cookie, so the right version is shown from the first paint. */
-export default function RewardsLink({ href, className, known }: { href: string; className: string; known: boolean }) {
-  const [state, setState] = useState<State>({ stage: known ? "checking" : "new" });
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-
-    async function checkIn() {
-      if (!isKnownDevice()) return setState({ stage: "new" });
-      // Reopened or refreshed after tonight's check-in: nothing to send.
-      const tonight = readNight();
-      if (tonight?.night === lagosTodayIso()) return setState({ stage: "in", firstName: tonight.firstName, rewardWaiting: false });
-
-      setState({ stage: "checking" });
-      try {
-        const res = await postReturningCheckIn("indigo");
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 401) {
-          await forgetDevice(); // not recognised any more: back to the form
-          return setState({ stage: "new" });
-        }
-        if (!res.ok) return setState({ stage: "failed" });
-        if (data.closed) return setState({ stage: "closed", firstName: data.firstName });
-        saveNight({ night: data.night, firstName: data.firstName });
-        setState({ stage: "in", firstName: data.firstName, rewardWaiting: data.reward === "unclaimed" });
-      } catch {
-        setState({ stage: "failed" });
-      }
-    }
-
-    // Browsers may load a page in the background before anyone opens it: that isn't a visit.
-    const doc = document as Document & { prerendering?: boolean };
-    if (doc.prerendering) document.addEventListener("prerenderingchange", () => void checkIn(), { once: true });
-    else void checkIn();
-  }, []);
+/** Phones: the button or the status, in the same place. */
+export default function RewardsLink({ href, className }: { href: string; className: string }) {
+  const checkIn = useCheckIn();
+  if (!checkIn) return null;
+  const { state } = checkIn;
 
   if (state.stage === "new" || state.stage === "failed") {
     return (
@@ -70,9 +28,19 @@ export default function RewardsLink({ href, className, known }: { href: string; 
     );
   }
 
+  return <CheckInStatus />;
+}
+
+/** "Welcome back, <name>" panel; nothing for a new phone. Desktop shows it on its own. */
+export function CheckInStatus({ className = "" }: { className?: string }) {
+  const checkIn = useCheckIn();
+  if (!checkIn) return null;
+  const { state, forget } = checkIn;
+  if (state.stage === "new" || state.stage === "failed") return null;
+
   const name = "firstName" in state && state.firstName ? `, ${state.firstName}` : "";
   return (
-    <div className="min-h-[58px] rounded-2xl border border-brass-300/60 bg-night-raised px-5 py-4 text-plaster">
+    <div className={`min-h-[58px] rounded-2xl border border-brass-300/60 bg-night-raised px-5 py-4 text-plaster ${className}`}>
       <div role="status" className="flex items-start gap-4">
         <svg className="mt-0.5 h-[22px] w-[22px] shrink-0 text-brass-300" fill="none" stroke="currentColor" strokeWidth="2.25" viewBox="0 0 24 24" aria-hidden>
           {state.stage === "in" ? (
@@ -100,7 +68,7 @@ export default function RewardsLink({ href, className, known }: { href: string; 
       {state.stage !== "checking" && (
         <button
           type="button"
-          onClick={() => { void forgetDevice(); setState({ stage: "new" }); }}
+          onClick={forget}
           className="ml-[38px] mt-1 inline-flex min-h-[44px] items-center rounded-md text-sm text-brass-300 underline underline-offset-4 hover:text-plaster"
         >
           Not you?

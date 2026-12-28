@@ -79,3 +79,27 @@ export function isWithinBookingWindow(isoDate: string, time: string, nowMs = Dat
   }
   return true;
 }
+
+const WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+/** Opening hours in words, e.g. "Tue–Sun, 4pm to midnight". Days with the same hours in a row are joined. */
+export function hoursSummary(): string {
+  const clock = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    if (h % 24 === 0 && !m) return "midnight";
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h % 24 < 12 ? "am" : "pm"}`;
+  };
+  const runs: { from: string; to: string; hours: string }[] = [];
+  let joined = false;
+  for (const day of WEEK) {
+    const h = venueConfig.hours[day];
+    if (!h) { joined = false; continue; }
+    const name = day[0].toUpperCase() + day.slice(1, 3);
+    const hours = `${clock(h.open)} to ${clock(h.close)}`;
+    const last = runs[runs.length - 1];
+    if (joined && last.hours === hours) last.to = name;
+    else runs.push({ from: name, to: name, hours });
+    joined = true;
+  }
+  return runs.map((r) => `${r.from === r.to ? r.from : `${r.from}–${r.to}`}, ${r.hours}`).join("; ");
+}

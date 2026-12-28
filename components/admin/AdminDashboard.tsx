@@ -26,6 +26,10 @@ export default function AdminDashboard({
   const [opened, setOpened] = useState<Set<View>>(new Set<View>(["reservations"]));
   const selectView = (key: View) => { setView(key); setOpened((o) => new Set(o).add(key)); setIsSidebarOpen(false); };
 
+  // Opening a walk-in guest from the search bar: remounts the tab showing just their check-ins.
+  const [walkInSearch, setWalkInSearch] = useState({ email: "", n: 0 });
+  const openWalkIns = (email: string) => { setWalkInSearch((w) => ({ email, n: w.n + 1 })); selectView("walkins"); };
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/admin/login");
@@ -80,10 +84,10 @@ export default function AdminDashboard({
         <div className="mx-auto max-w-7xl p-4 md:p-8">
           {/* Opened tabs stay mounted so switching tabs keeps their data and filters. */}
           <div hidden={view !== "reservations"} className="motion-safe:animate-fade-in">
-            <ReservationsPanel today={today} initialBookings={initialBookings} />
+            <ReservationsPanel today={today} initialBookings={initialBookings} onOpenWalkIns={openWalkIns} />
           </div>
           <div hidden={view !== "walkins"} className="motion-safe:animate-fade-in">
-            {opened.has("walkins") && <WalkInsPanel />}
+            {opened.has("walkins") && <WalkInsPanel key={walkInSearch.n} initialSearch={walkInSearch.email} />}
           </div>
           <div hidden={view !== "wifi"} className="motion-safe:animate-fade-in">
             {opened.has("wifi") && <WifiPanel />}

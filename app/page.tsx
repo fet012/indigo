@@ -1,12 +1,14 @@
 // app/page.tsx — links page at "/": cover, profile, and the venue's main links.
-// Button order (keep it):
+// Below 1024px: the vertical list in this file. From 1024px: components/links/DesktopHome.tsx. Both are in
+// the HTML and CSS shows one; the check-in and the events file are shared, so each still runs once.
+// Phone button order (keep it):
 //   Normal (/):        View menu, Connect to Wi-Fi (disabled, "Available at Indigo"), Reserve a table,
 //                      Leave a review, Merch (disabled, "Coming soon"), then the "Visiting us?…" line.
 //   QR (/?from=qr):    Get your free appetizer / Welcome back (checks a returning guest in), View menu, Connect to Wi-Fi,
 //                      Reserve a table, Leave a review, Merch (disabled, "Coming soon").
 //   Both, after that:  Upcoming events, social icons, Privacy.
 // The rewards item only appears for ?from=qr, i.e. the QR code at the venue. For a phone that has
-// checked in before, opening that page logs the visit (components/links/RewardsLink.tsx).
+// checked in before, opening that page logs the visit (components/links/CheckIn.tsx).
 // The menu (/menu/) is a static folder served by Apache, outside this app: plain <a>, never a route.
 // Links and the ARTEND pop-up text live in lib/venue.config.ts.
 import type { Metadata, Viewport } from "next";
@@ -19,7 +21,9 @@ import { WALKIN_KNOWN_COOKIE } from "@/lib/walkinDevice";
 import RewardsLink from "@/components/links/RewardsLink";
 import PhotosButton from "@/components/links/PhotosButton";
 import WifiConnect from "@/components/links/WifiConnect";
-import UpcomingEvents from "@/components/links/UpcomingEvents";
+import UpcomingEvents, { EventsProvider } from "@/components/links/UpcomingEvents";
+import { CheckInProvider } from "@/components/links/CheckIn";
+import DesktopHome from "@/components/links/DesktopHome";
 import ArtendPopup from "@/components/links/ArtendPopup";
 import { BagIcon, CalendarIcon, InstagramIcon, MenuIcon, QrIcon, StarIcon, TikTokIcon, WifiIcon, XIcon } from "@/components/links/icons";
 import { ICON_PATTERN, ICON_PATTERN_SIZE } from "@/components/links/pattern";
@@ -45,7 +49,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE.url] },
 };
 
-// Structured data for Google: only facts shown on this page. Address, phone and hours aren't on it,
+// Structured data for Google: only facts shown on this page. Address and phone aren't on it,
 // so they are left out (Google's rule), which is why this is Organization and not Restaurant.
 function structuredData() {
   const base = appUrl();
@@ -72,6 +76,8 @@ export const viewport: Viewport = { themeColor: "#18012E" };
 
 const PAGE_ID = "links-page";
 const TITLE_ID = "links-title";
+const DESKTOP_TITLE_ID = "links-title-desktop";
+const TITLE_IDS = [TITLE_ID, DESKTOP_TITLE_ID];
 
 // Every quiet link shares one shape; the rewards link is the one brass button. All fills are solid,
 // so the background pattern never shows through a button.
@@ -97,8 +103,26 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
     { href: links.x, label: "X", Icon: XIcon },
   ].filter((s) => s.href.trim() !== "");
 
-  return (
-    <>
+  const socialList = socials.length > 0 && (
+  <ul className="flex items-center justify-center gap-3" aria-label="Indigo by Fortys on social media">
+    {socials.map(({ href, label, Icon }) => (
+      <li key={label}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Indigo by Fortys on ${label}`}
+          className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-[border-color,background-color,transform] duration-150 hover:border-brass-300 hover:bg-night-lift active:scale-95"
+        >
+          <Icon className="h-6 w-6" />
+        </a>
+      </li>
+    ))}
+  </ul>
+  );
+
+  const page = (
+    <EventsProvider pageId={PAGE_ID}>
       <div
         id={PAGE_ID}
         className="relative isolate flex min-h-dvh flex-col bg-night text-plaster [&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night"
@@ -106,11 +130,11 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
       >
 
         {/* Top bar, placed like the header button on /reservations (SiteShell). */}
-        <div className="flex justify-end px-5 pb-1 pt-5 md:px-10 md:pt-8">
+        <div className="flex justify-end px-5 pb-1 pt-5 md:px-10 md:pt-8 lg:hidden">
           <PhotosButton />
         </div>
 
-        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-3 sm:pt-6">
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-4 pb-8 pt-3 sm:pt-6 lg:hidden">
           {/* Cover, cut as an arch like the lit niches behind the bar. */}
           <div className="relative">
             <div className="relative aspect-square overflow-hidden" style={{ borderRadius: "50% 50% 18px 18px / 50% 50% 18px 18px" }}>
@@ -134,7 +158,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           </div>
 
           <header className="mt-[68px] text-center motion-safe:animate-fade-up motion-safe:[animation-duration:600ms]">
-            <h1 id={TITLE_ID} tabIndex={-1} className="font-display text-[2.75rem] font-semibold leading-[1.1] tracking-[-0.01em] text-plaster outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
+            <h1 id={TITLE_ID} tabIndex={-1} className="font-sans text-[clamp(2.125rem,10.2vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-plaster outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
               {venueConfig.name}
             </h1>
             <p className="text-balance mx-auto mt-2 max-w-[20rem] text-[0.9375rem] leading-relaxed text-vein">
@@ -146,7 +170,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
             <ul className="flex flex-col gap-3">
               {fromQr && (
                 <li>
-                  <RewardsLink href={links.rewards} className={primaryRow} known={cookies().has(WALKIN_KNOWN_COOKIE)} />
+                  <RewardsLink href={links.rewards} className={primaryRow} />
                 </li>
               )}
               <li>
@@ -203,32 +227,24 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           </nav>
 
           {/* Flyers from /events/events.json (Apache static folder, outside this app). */}
-          <UpcomingEvents pageId={PAGE_ID} />
+          <UpcomingEvents />
 
           <footer className="mt-auto flex flex-col items-center gap-4 pt-10">
-            {socials.length > 0 && (
-              <ul className="flex items-center justify-center gap-3" aria-label="Indigo by Fortys on social media">
-                {socials.map(({ href, label, Icon }) => (
-                  <li key={label}>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Indigo by Fortys on ${label}`}
-                      className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-plaster/20 bg-night text-brass-300 transition-[border-color,background-color,transform] duration-150 hover:border-brass-300 hover:bg-night-lift active:scale-95"
-                    >
-                      <Icon className="h-6 w-6" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {socialList}
             <Link href="/privacy" className="inline-flex min-h-[44px] items-center rounded-md px-2 text-sm text-vein underline-offset-4 hover:text-plaster hover:underline">
               Privacy
             </Link>
           </footer>
         </main>
+
+        <DesktopHome fromQr={fromQr} pageId={PAGE_ID} titleId={DESKTOP_TITLE_ID} socials={socialList} />
       </div>
+    </EventsProvider>
+  );
+
+  return (
+    <>
+      {fromQr ? <CheckInProvider known={cookies().has(WALKIN_KNOWN_COOKIE)}>{page}</CheckInProvider> : page}
 
       {artend.enabled && (
         <ArtendPopup
@@ -237,7 +253,7 @@ export default function LinksPage({ searchParams }: { searchParams: { [key: stri
           body={artend.body}
           cta={artend.cta}
           pageId={PAGE_ID}
-          fallbackFocusId={TITLE_ID}
+          fallbackFocusIds={TITLE_IDS}
         />
       )}
 

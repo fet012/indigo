@@ -3,6 +3,7 @@
 import dbConnect from "@/lib/db";
 import Booking from "@/models/Booking";
 import Guest from "@/models/Guest";
+import { escapeRegex, MAX_SUGGESTIONS, MIN_SEARCH, searchPatterns, type GuestSuggestion } from "@/lib/guestSearch";
 import { birthdayRewardStatus, type RewardStatus } from "@/lib/rewards";
 
 export type AdminBooking = {
@@ -43,32 +44,97 @@ export async function getBookingsForDate(date: string): Promise<AdminBooking[]> 
   return bookings.map(toAdminBooking);
 }
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Guest filter for typed text (rules in lib/guestSearch.ts), or null if nothing in it can match a guest. */
+function guestFilter(p: ReturnType<typeof searchPatterns>) {
+  const or: Record<string, unknown>[] = [];
+  if (p.words.length) or.push({ $and: p.words.map((w) => ({ $or: [{ firstName: w }, { lastName: w }] })) });
+  if (p.email) or.push({ email: p.email });
+  if (p.phone) or.push({ phone: p.phone });
+  if (p.guestCode) or.push({ guestCode: p.guestCode });
+  return or.length ? { $or: or } : null;
+}
 
-/**
- * Staff search across ALL dates by booking reference, guest email or guest phone.
- * Phone matching ignores spaces and the leading 0, so "0803 123 4567" finds +2348031234567.
- */
+/** Staff search across ALL dates by guest name, email, phone, Guest ID or booking reference. */
 export async function searchBookings(q: string, limit = 50): Promise<AdminBooking[]> {
-  const query = q.trim().slice(0, 100);
-  if (query.length < 3) return [];
+  if (q.trim().length < MIN_SEARCH) return [];
   await dbConnect();
-
-  const or: Record<string, unknown>[] = [{ reference: new RegExp(escapeRegex(query), "i") }];
-  const guestOr: Record<string, unknown>[] = [{ email: new RegExp(escapeRegex(query), "i") }];
-  const digits = query.replace(/\D/g, "").replace(/^0+/, "");
-  if (digits.length >= 4) guestOr.push({ phone: new RegExp(digits) });
-
-  const guests = await Guest.find({ $or: guestOr }).select("_id").limit(500).lean();
+  const patterns = searchPatterns(q);
+  const filter = guestFilter(patterns);
+  const or: Record<string, unknown>[] = [{ reference: new RegExp(escapeRegex(q.trim().slice(0, 100)), "i") }];
+  const guests = filter ? await Guest.find(filter).select("_id").limit(500).lean() : [];
   if (guests.length) or.push({ guestId: { $in: guests.map((g: any) => g._id) } });
+  return findBookings({ $or: or }, limit);
+}
 
-  const bookings: any[] = await Booking.find({ $or: or })
+/** Every reservation of one guest, newest first. */
+export async function bookingsForGuest(guestId: string, limit = 50): Promise<AdminBooking[]> {
+  await dbConnect();
+  return findBookings({ guestId }, limit);
+}
+
+async function findBookings(filter: Record<string, unknown>, limit: number) {
+  const bookings: any[] = await Booking.find(filter)
     .select(BOOKING_FIELDS)
     .populate("guestId", GUEST_FIELDS)
     .sort({ date: -1, time: -1 })
     .limit(limit)
     .lean();
   return bookings.map(toAdminBooking);
+}
+
+/** Guests for the search bar while staff type: due soonest first, then the best name matches. */
+export async function suggestGuests(q: string): Promise<GuestSuggestion[]> {
+  if (q.trim().length < MIN_SEARCH) return [];
+  await dbConnect();
+  const p = searchPatterns(q);
+  const or: Record<string, unknown>[] = [];
+  const filter = guestFilter(p);
+  if (filter) or.push(filter);
+  if (p.reference) {
+    const byRef: any[] = await Booking.find({ reference: p.reference }).select("guestId").limit(MAX_SUGGESTIONS).lean();
+    if (byRef.length) or.push({ _id: { $in: byRef.map((b) => b.guestId) } });
+  }
+  if (!or.length) return [];
+
+  // Every typed word starts a name, rather than sitting in the middle of one.
+  const starts = p.wordStarts.map((regex) => ({
+    $or: ["$firstName", "$lastName"].map((input) => ({ $regexMatch: { input, regex } })),
+  }));
+  // One query: names starting with the text first, then most recently active, each with their reservations.
+  const guests = await Guest.aggregate<any>([
+    { $match: { $or: or } },
+    { $project: { firstName: 1, lastName: 1, phone: 1, email: 1, visitCount: 1, updatedAt: 1, starts: { $and: starts } } },
+    { $sort: { starts: -1, updatedAt: -1 } },
+    { $limit: 30 },
+    {
+      $lookup: {
+        from: Booking.collection.name,
+        let: { guestId: "$_id" },
+        pipeline: [
+          { $match: { $expr: { $eq: ["$guestId", "$$guestId"] } } },
+          { $sort: { date: -1, time: -1 } },
+          { $limit: 20 },
+          { $project: { _id: 0, date: 1, time: 1, partySize: 1, status: 1, reference: 1 } },
+        ],
+        as: "bookings",
+      },
+    },
+  ]);
+
+  const today = lagosToday();
+  const due = (g: any) => g.bookings.filter((b: any) => b.date >= today && ["confirmed", "seated"].includes(b.status)).pop();
+  return guests
+    .map((g) => ({ g, next: due(g) }))
+    .sort((a, b) => (a.next?.date ?? "9999").localeCompare(b.next?.date ?? "9999")) // stable: keeps the order above within a date
+    .slice(0, MAX_SUGGESTIONS)
+    .map(({ g, next }) => ({
+      guestId: String(g._id),
+      name: `${g.firstName} ${g.lastName}`.trim(),
+      phone: g.phone,
+      email: g.email,
+      booking: next ?? g.bookings[0],
+      visits: g.visitCount ?? 0,
+    }));
 }
 
 function toAdminBooking(b: any): AdminBooking {

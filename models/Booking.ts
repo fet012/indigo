@@ -46,6 +46,8 @@ const BookingSchema = new Schema<IBooking>(
   { timestamps: true }
 );
 
+// Search bar: a guest's reservations.
+BookingSchema.index({ guestId: 1, date: -1 });
 // Staff dashboard: reservations for one day, ordered by time.
 BookingSchema.index({ date: 1, time: 1 });
 

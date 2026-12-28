@@ -44,11 +44,11 @@ type Props = {
   cta: string;
   /** id of the page wrapper made inert while the pop-up is open */
   pageId: string;
-  /** element to focus on close when nothing on the page had focus before (e.g. the h1) */
-  fallbackFocusId: string;
+  /** elements to focus on close when nothing on the page had focus before: the first visible one (phone or desktop h1) */
+  fallbackFocusIds: string[];
 };
 
-export default function ArtendPopup({ label, title, body, cta, pageId, fallbackFocusId }: Props) {
+export default function ArtendPopup({ label, title, body, cta, pageId, fallbackFocusIds }: Props) {
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -85,11 +85,12 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
       // After React has removed the dialog and the page is no longer inert.
       requestAnimationFrame(() => {
         const target =
-          returnTo.current && returnTo.current.isConnected ? returnTo.current : document.getElementById(fallbackFocusId);
+          returnTo.current && returnTo.current.isConnected ? returnTo.current
+            : fallbackFocusIds.map((id) => document.getElementById(id)).find((el) => el && el.getClientRects().length > 0);
         target?.focus({ preventScroll: true });
       });
     }, reduce ? 0 : FADE_MS);
-  }, [fallbackFocusId]);
+  }, [fallbackFocusIds]);
 
   useEffect(() => {
     if (!open) return;

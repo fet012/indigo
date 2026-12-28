@@ -32,7 +32,8 @@ async function postWifi(body: object) {
   return { ok: res.ok, status: res.status, data };
 }
 
-export default function WifiConnect({ className, pageId }: { className: string; pageId: string }) {
+/** `children`: what the button shows, if not the plain icon and label. */
+export default function WifiConnect({ className, pageId, children }: { className: string; pageId: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("checking");
   const [wifi, setWifi] = useState<Wifi>(null);
@@ -73,8 +74,12 @@ export default function WifiConnect({ className, pageId }: { className: string; 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
-        <WifiIcon />
-        <span>Connect to Wi-Fi</span>
+        {children ?? (
+          <>
+            <WifiIcon />
+            <span>Connect to Wi-Fi</span>
+          </>
+        )}
       </button>
 
       <Sheet
