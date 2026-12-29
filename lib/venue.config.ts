@@ -11,9 +11,7 @@ export const venueConfig = {
   // Last seating = close − booking.durationMinutes (see lib/hours.ts).
   hours: {
     sunday: { open: "16:00", close: "24:00" },
-    // TEMP TEST (28 Dec 2026): Monday open all day. To restore: delete the next line and uncomment "monday: null".
-    monday: { open: "00:00", close: "24:00" },
-    // monday: null,
+    monday: null,
     tuesday: { open: "16:00", close: "24:00" },
     wednesday: { open: "16:00", close: "24:00" },
     thursday: { open: "16:00", close: "24:00" },
@@ -25,9 +23,7 @@ export const venueConfig = {
   booking: {
     durationMinutes: 120,
     slotIntervalMinutes: 30,
-    // TEMP TEST (28 Dec 2026): no minimum notice. To restore: delete the next line and uncomment the one after.
-    minNoticeHours: 0,
-    // minNoticeHours: 2, // Cannot book within 2 hours of now
+    minNoticeHours: 2, // Cannot book within 2 hours of now
     maxWindowDays: 30, // Can only book up to 30 days ahead
     maxPartySizeOnline: 6,
     // Max guests per day across all online bookings ("confirmed" + "seated"), regardless of time.
@@ -64,7 +60,7 @@ export const venueConfig = {
   artend: {
     enabled: true,
     label: "Coming soon to Indigo",
-    title: "ARTEND",
+    title: "Pourtrait",
     body: "Sip, paint and unwind. An evening of art and good drinks at Indigo by Fortys. Date to be announced.",
     cta: "Continue to Indigo",
   },

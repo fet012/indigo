@@ -55,7 +55,7 @@ export async function GET(req: Request) {
       { $match: { venue: VENUE, email: { $in: emails } } },
       { $group: { _id: "$email", times: { $push: "$createdAt" } } },
     ]),
-    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt birthdayReward rewardsClaimed guestCode").lean(),
+    Guest.find({ email: { $in: emails } }).select("email lastBookingAt birthday emailOptOut welcomeRewardUnlockedAt welcomeRewardValidUntil birthdayReward rewardsClaimed guestCode").lean(),
   ]);
   const timesByEmail = new Map<string, number[]>(
     visitTimes.map((v: any) => [v._id, v.times.map((t: Date) => new Date(t).getTime())])
@@ -85,6 +85,7 @@ export async function GET(req: Request) {
       birthday: formatBirthday(g?.birthday ?? w.birthday),
       unsubscribed: !!g?.emailOptOut,
       reward: welcomeRewardStatus(g),
+      rewardValidUntil: g?.welcomeRewardValidUntil,
       guestCode: g?.guestCode ? formatGuestCode(g.guestCode) : undefined,
       guestId: g?._id ? String(g._id) : undefined,
       birthdayReward: birthdayRewardStatus(g),
@@ -140,6 +141,7 @@ const COLUMNS: XlsxColumn[] = [
   { header: "Birthday", key: "birthday", width: 14, text: true },
   { header: "Unsubscribed", key: "unsubscribed", width: 14 },
   { header: "Welcome Reward", key: "reward", width: 17 },
+  { header: "Welcome Reward Expires", key: "rewardExpires", width: 24, text: true },
 ];
 
 function exportResponse(rows: any[], range: string) {
@@ -164,7 +166,8 @@ function exportResponse(rows: any[], range: string) {
       consentAt: `${day(r.consentAt)} ${time(r.consentAt)}`,
       birthday: r.birthday ?? "",
       unsubscribed: r.unsubscribed ? "Yes" : "No",
-      reward: r.reward === "unclaimed" ? "Unclaimed" : r.reward === "redeemed" ? "Redeemed" : "",
+      reward: r.reward === "unclaimed" ? "Unclaimed" : r.reward === "redeemed" ? "Redeemed" : r.reward === "expired" ? "Expired" : "",
+      rewardExpires: r.rewardValidUntil ? day(r.rewardValidUntil) : "",
     })),
   });
 }

@@ -5,6 +5,8 @@ import { admin } from "@/lib/adminUi";
 import { downloadExport } from "@/lib/download";
 import SkeletonRows from "@/components/admin/SkeletonRows";
 import RewardLookup from "@/components/admin/RewardLookup";
+import type { WelcomeRewardStatus } from "@/lib/rewards";
+import WelcomeRewardNote from "@/components/admin/WelcomeRewardNote";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 type WalkInRow = {
@@ -18,7 +20,8 @@ type WalkInRow = {
   visitNumber: number; // which visit this check-in was for the guest (1st, 2nd…)
   hasBooked: boolean;
   customerType: "new" | "returning";
-  reward: "none" | "unclaimed" | "redeemed";
+  reward: WelcomeRewardStatus;
+  rewardValidUntil?: string;
   guestId?: string;
   guestCode?: string; // Guest ID, e.g. "NGOZI-2222"
   birthdayReward: "none" | "unclaimed" | "redeemed";
@@ -149,7 +152,7 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
     setExporting(false);
   }
 
-  // One reward per guest: on success, mark every row for that email as redeemed.
+  // One reward per guest: on success, mark every row for that email as redeemed (or expired, if the server says so).
   async function redeem(w: WalkInRow) {
     if (!confirm(`Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}?${w.guestCode ? ` Check their Guest ID is ${w.guestCode}.` : ""} This can only be done once.`)) return;
     setRedeeming(w._id);
@@ -157,7 +160,8 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
       const res = await fetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
       const data = await res.json().catch(() => ({}));
       if (res.ok || res.status === 409) {
-        setRows((rs) => rs.map((r) => (r.email === w.email ? { ...r, reward: "redeemed" } : r)));
+        const reward: WelcomeRewardStatus = data.reward === "expired" ? "expired" : "redeemed";
+        setRows((rs) => rs.map((r) => (r.email === w.email ? { ...r, reward } : r)));
       }
       if (!res.ok) alert(data.message || "Couldn't redeem the reward. Please try again.");
     } catch {
@@ -307,9 +311,10 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
                       </button>
                     ) : w.reward === "redeemed" ? (
                       <span className="text-sm font-semibold text-gray-800">Welcome appetizer redeemed</span>
-                    ) : w.birthdayReward === "none" ? (
+                    ) : w.reward === "none" && w.birthdayReward === "none" ? (
                       <span className="text-gray-500">—</span>
                     ) : null}
+                    <WelcomeRewardNote status={w.reward} validUntil={w.rewardValidUntil} />
                     <BirthdayReward
                       guestId={w.guestId}
                       name={`${w.firstName} ${w.lastName}`}

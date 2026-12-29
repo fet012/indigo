@@ -6,6 +6,8 @@ import BirthdayInput from "@/components/BirthdayInput";
 import { isSimpleGuestCode } from "@/lib/guestCode";
 import { toBirthday } from "@/lib/birthday";
 import { forgetDevice, isKnownDevice, postReturningCheckIn, saveWalkinToken } from "@/lib/walkinDevice";
+import { hoursSummary } from "@/lib/hours";
+import { formatRewardDate, type WelcomeRewardStatus } from "@/lib/rewards";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
 import ArchCheck from "@/components/site/ArchCheck";
 import { cardCls, headingCls, labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
@@ -36,14 +38,14 @@ function validate(f: Fields) {
   return e;
 }
 
-type Reward = "none" | "unclaimed" | "redeemed";
 type Done = {
   firstName: string;
   lastName: string;
   email: string;
   newGuest: boolean;
   guestCode: string; // only for a guest who just unlocked the reward
-  reward: Reward;
+  reward: WelcomeRewardStatus;
+  rewardValidUntil?: string; // with guestCode: the card's expiry date
   closed: boolean; // returning guest outside opening hours: the visit wasn't counted
   at: Date;
 };
@@ -51,7 +53,8 @@ type Done = {
 const card = `${cardCls} max-w-[34rem] motion-safe:animate-fade-up`;
 const h1 = headingCls;
 
-export default function WalkInForm({ venue }: { venue: "indigo" }) {
+/** `open`: false outside opening hours, when a notice replaces the form (the API refuses it too). */
+export default function WalkInForm({ venue, open }: { venue: "indigo"; open: boolean }) {
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -123,6 +126,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
         email: fields.email.trim(),
         newGuest: !!data.newGuest,
         guestCode: data.guestCode || "",
+        rewardValidUntil: data.rewardValidUntil,
         reward: data.reward || "none",
         closed: false,
         at: new Date(),
@@ -175,7 +179,7 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
               style={{ borderRadius: "50% 50% 14px 14px / 40% 40% 14px 14px" }}
               className="mx-auto mt-8 h-auto w-full max-w-[236px] object-cover"
             />
-            <ClaimTicket name={`${done.firstName} ${done.lastName}`} guestCode={done.guestCode} issuedAt={done.at} />
+            <ClaimTicket name={`${done.firstName} ${done.lastName}`} guestCode={done.guestCode} issuedAt={done.at} validUntil={done.rewardValidUntil} />
             <p className="text-pretty mt-6 text-[0.9375rem] leading-relaxed text-ink">
               <span className="font-semibold">Give your Guest ID to your host on your next visit.</span> We&apos;re also emailing it to{" "}
               <span className="font-medium [overflow-wrap:anywhere]">{done.email}</span>. Take a screenshot in case the email doesn&apos;t arrive.
@@ -191,7 +195,9 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
               {done.closed ? "We're closed right now. Scan again when we're open and we'll check you in." : "We're glad to see you again."}{" "}
               {done.reward === "unclaimed"
                 ? "Your complimentary appetizer is still waiting: just give your host your name and phone number."
-                : "You've claimed your free appetizer already."}
+                : done.reward === "expired"
+                  ? "Your complimentary appetizer has expired."
+                  : "You've claimed your free appetizer already."}
             </p>
           </>
         )}
@@ -201,6 +207,19 @@ export default function WalkInForm({ venue }: { venue: "indigo" }) {
             {done.newGuest ? "Check in another guest" : "Not you? Fill in the form again"}
           </button>
         </div>
+      </section>
+    );
+  }
+
+  // ---------- CLOSED ----------
+  if (!open) {
+    return (
+      <section className={`${card} text-center`} aria-labelledby="closed-heading">
+        <h1 id="closed-heading" className={h1}>We&apos;re closed right now</h1>
+        <p className="text-balance mt-3 text-[0.9375rem] leading-relaxed text-muted">
+          Check-in is open when we are: {hoursSummary()}. Scan the code again when you&apos;re here.
+        </p>
+        <Link href="/reservations" className={`${btnPrimary} mt-8 w-full`}>Reserve a table</Link>
       </section>
     );
   }
@@ -287,8 +306,7 @@ function Field(props: {
 }
 
 /** "Claim ticket" for the welcome reward: staff redeem it from the Walk-ins tab. */
-function ClaimTicket({ name, guestCode, issuedAt }: { name: string; guestCode: string; issuedAt: Date }) {
-  const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
+function ClaimTicket({ name, guestCode, issuedAt, validUntil }: { name: string; guestCode: string; issuedAt: Date; validUntil?: string }) {
   return (
     <div className="relative mt-8 overflow-hidden rounded-[1.125rem] bg-night text-left text-plaster motion-safe:animate-paint-on motion-safe:[animation-delay:250ms]">
       <div className="px-6 pb-6 pt-6">
@@ -310,14 +328,20 @@ function ClaimTicket({ name, guestCode, issuedAt }: { name: string; guestCode: s
         <div className="mx-6 border-t-2 border-dashed border-brass-300/45" />
       </div>
       <dl className="grid grid-cols-2 gap-4 px-6 pb-6 pt-5 text-[0.9375rem]">
-        <div>
+        <div className={validUntil && "col-span-2"}>
           <dt className="text-sm text-vein">Guest</dt>
           <dd className="mt-0.5 font-medium">{name}</dd>
         </div>
         <div>
           <dt className="text-sm text-vein">Issued</dt>
-          <dd className="mt-0.5 font-medium">{issued}</dd>
+          <dd className="mt-0.5 font-medium">{formatRewardDate(issuedAt)}</dd>
         </div>
+        {validUntil && (
+          <div>
+            <dt className="text-sm text-vein">Expires</dt>
+            <dd className="mt-0.5 font-medium">{formatRewardDate(validUntil)}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );

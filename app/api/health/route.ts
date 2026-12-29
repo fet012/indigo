@@ -1,7 +1,7 @@
-// GET /api/health — keeps the app awake. cPanel (Passenger) stops a Node app after a few idle
+// GET /api/health — keeps the app awake. cPanel (Passenger) stops a Node app after 2 to 3 idle
 // minutes, and the next visitor then waits several seconds for it to start and reconnect to MongoDB.
-// Hit this from a cPanel cron job every 4 minutes:
-//   */4 * * * * curl -s -o /dev/null https://indigobyfortys.com/api/health
+// Hit this every minute (asleep after 3 idle minutes, measured 29 Dec 2026) from cron-job.org or a cPanel cron:
+//   * * * * * curl -s -o /dev/null https://indigobyfortys.com/api/health
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 

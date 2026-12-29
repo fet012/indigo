@@ -1,5 +1,5 @@
 "use client";
-// components/links/ArtendPopup.tsx — ARTEND event announcement, rendered only by app/page.tsx ("/").
+// components/links/ArtendPopup.tsx — "Pourtrait" event announcement (first called ARTEND, hence the names in code), rendered only by app/page.tsx ("/").
 // Shown once per day per device (the phone's local date, in localStorage). If storage is blocked
 // it still opens and closes normally; it just can't remember. Modal: focus moves in and is trapped,
 // the page behind is inert and doesn't scroll, and focus returns where it was on close.
@@ -174,7 +174,7 @@ export default function ArtendPopup({ label, title, body, cta, pageId, fallbackF
               <Brushstroke />
               <h2
                 id="artend-title"
-                className="relative pl-[0.16em] font-display text-[3.4rem] font-semibold leading-none tracking-[0.16em] text-plaster [@media(max-height:600px)]:text-[2.9rem] min-[360px]:text-[3.75rem]"
+                className="relative whitespace-nowrap font-display text-[3.5rem] font-semibold leading-none tracking-[0.02em] text-plaster [@media(max-height:600px)]:text-[2.9rem] min-[360px]:text-[4.125rem]"
               >
                 {title}
               </h2>

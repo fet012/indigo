@@ -27,7 +27,7 @@
   - Modals use `components/links/Sheet.tsx` (portal to body, focus trap, page wrapper inert).
   - `/menu/` is a static folder served by Apache (public_html/menu), outside this app: plain `<a>`,
     **never add a /menu route**.
-  - ARTEND pop-up (`components/links/ArtendPopup.tsx`): only on `/`, once per day per device
+  - "Pourtrait" pop-up (first called ARTEND; `components/links/ArtendPopup.tsx`): only on `/`, once per day per device
     (`indigo_artend_seen` = phone's local date). Text + on/off: `venueConfig.artend`.
 - `app/reservations/page.tsx` — 3-step booking flow (Date/Time → Details → Confirm).
   **Keeps its original look on purpose** (native date input, dropdowns): the owner rejected a redesign, don't restyle it.
@@ -108,8 +108,8 @@
   (server) and `lib/download.ts` (browser). Wi-Fi is still CSV.
 
 ## Speed (cPanel)
-- Passenger appears to stop the app when idle; waking it and reconnecting to Atlas took ~7s. `GET /api/health` pings MongoDB:
-  hit it from a cPanel cron every 4 minutes. `instrumentation.ts` opens the DB connection at startup and creates missing
+- Passenger stops the app after 2 to 3 idle minutes (measured 29 Dec 2026); waking it took 7 to 10s, versus ~1s awake. `GET /api/health` pings MongoDB:
+  hit it every minute (cron-job.org). `instrumentation.ts` opens the DB connection at startup and creates missing
   indexes (`lib/indexes.ts`: add new models there; Mongoose's automatic index creation fails silently in this setup).
 - Each query costs ~0.2s from the host: run independent queries with `Promise.all`, and don't make guests wait for email.
 
@@ -127,14 +127,16 @@
 - One `WalkIn` document per visit; repeat customers = multiple docs with the same email.
 - Each walk-in is linked to the shared `Guest` record by email (`firstWalkInAt`/`lastWalkInAt`).
 - Phones are stored in E.164 via `lib/phone.ts` (shared by client and server).
-- Duplicate guard: same phone + venue within 10 minutes → treated as success, not saved.
+- Form limits, enforced in the API: only during opening hours (`openNight()`; else 403 `CLOSED`, and `/welcome` shows a notice
+  instead of the form), and once per Lagos day per email and per phone. Same email again → success screen, not saved;
+  same phone with another email → 409 `ALREADY_CHECKED_IN`, not saved.
 - Recurring visits: each form check-in issues a 32-char device token, kept in an HttpOnly cookie for 400 days
   (`lib/walkinCookies.ts`; names and browser helpers in `lib/walkinDevice.ts`; also in localStorage for phones from before
   the cookie). Scanning the QR code (links page) or opening /welcome then POSTs `{ venue, returning: true }`, no form.
   "Not you?" = `DELETE /api/walkins`. Only the SHA-256 hash is stored (`Guest.deviceToken`, one device per guest: a new
   form check-in replaces it).
-- What counts as a visit: automatic check-ins only during opening hours (`openNight()` in `lib/hours.ts`; otherwise
-  `closed: true`, nothing saved), and at most one per guest per night, form included. The form works at any hour.
+- What counts as a visit: check-ins only during opening hours, form or automatic (`openNight()` in `lib/hours.ts`; automatic ones
+  otherwise get `closed: true`, nothing saved), and at most one per guest per day.
 - Every visit = one `WalkIn` doc (automatic ones copy contact + consent from the guest's last one) +
   `Guest.visitHistory` entry + `visitCount` + 1.
 - Walk-ins get exactly one email ever: the welcome reward card, on their first check-in.
@@ -151,14 +153,18 @@
 - A walk-in whose email is not yet in `Guest` is a new guest: `Guest.welcomeRewardUnlockedAt` is set
   (in the upsert, so it's race-safe) and `/welcome` shows the "complimentary appetizer" claim ticket.
   Existing emails (walk-in or reservation) get the "Welcome back" screen.
-- New guests are also emailed the reward (`sendWelcomeRewardEmail()` in `lib/email.ts`, image
-  `public/images/appetizer.jpg`, absolute URL via `APP_URL`). Duplicate check-ins don't resend it.
+- Valid for 14 days (`WELCOME_REWARD_DAYS` in `lib/rewards.ts`), until the end of the last day in Lagos: `Guest.welcomeRewardValidUntil`,
+  set together with `welcomeRewardUnlockedAt`. Cards from before this have no expiry date and never expire. Expired cards show
+  as "expired" in the dashboard and the redeem route refuses them.
+- New guests are also emailed the reward (`sendWelcomeRewardEmail()` in `lib/email.ts`). Duplicate check-ins don't resend it.
+  Kept as plain as the reservation confirmation so Gmail doesn't file it under Promotions: no images, no offer wording
+  ("free", "complimentary"), code and expiry as text rows, plain-text version included. The photo is on the site only.
 - Staff redeem from the Walk-ins tab → `PATCH /api/admin/walkins/[id]/redeem`, which pushes to
   `Guest.rewardsClaimed` only if no `welcome_appetizer` claim exists (one per guest). Helper: `lib/rewards.ts`.
 
 - **Guest ID** (`Guest.guestCode`, first name + last 4 phone digits, "NGOZI-2222"; more digits if taken; `lib/guestCode.ts`, `lib/guestCodeStore.ts`): every
   walk-in guest has one, unique and permanent (older guests get theirs on their next check-in or birthday email). It is the
-  most prominent thing in the welcome and birthday emails and on the ticket. Staff type it in "Claim a reward" (Walk-ins tab,
+  most prominent thing in the birthday email and on the ticket, and a plain "Card code (Guest ID)" row in the welcome email. Staff type it in "Claim a reward" (Walk-ins tab,
   `GET /api/admin/rewards?code=`). `/api/walkins` returns it only to the guest who just unlocked the reward: never on
   "Welcome back", or typing someone else's email would reveal their ID.
 - The welcome email is sent without awaiting it; the ID is already on the guest's screen.
@@ -191,6 +197,7 @@
   (logged with `console.error`).
 
 ## Feature: Birthday email + appetizer
+- Email kept plain like the welcome one (no photo, no offer wording such as "free" or "gift") to stay out of Gmail's Promotions tab.
 - `GET /api/cron/birthdays` (same `CRON_SECRET` auth as reminders, `lib/cron.ts`), run daily by a cPanel cron
   (e.g. 09:00). Emails guests whose `Guest.birthday` is today (`sendBirthdayEmail()`, `kind: "marketing"`,
   so unsubscribed guests are skipped), and catches up on the last 2 days if a run was missed.
@@ -203,4 +210,5 @@
 - `GET /api/cron/reminders` (needs `CRON_SECRET`, as Bearer header or `?key=`), hit by a cPanel cron.
   Emails confirmed bookings starting within the next 2h with `reminderSent != true`; claims the
   booking before sending and releases it if the send fails.
+  It asks guests who are no longer coming to call or WhatsApp `venueConfig.phone` (link opens WhatsApp with the reference filled in).
 - "Tonight's event" text comes from `venueConfig.events` (by date, then weekday); optional.

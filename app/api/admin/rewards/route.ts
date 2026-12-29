@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   try {
     await dbConnect();
     const guest: any = await Guest.findOne({ guestCode: code })
-      .select("firstName lastName email phone guestCode welcomeRewardUnlockedAt birthdayReward rewardsClaimed")
+      .select("firstName lastName email phone guestCode welcomeRewardUnlockedAt welcomeRewardValidUntil birthdayReward rewardsClaimed")
       .lean();
     if (!guest) return NextResponse.json({ message: "No guest has this ID. Check the spelling of the name, or find them by phone in the list below." }, { status: 404 });
     // The welcome appetizer is redeemed against a check-in, so staff can see where it came from.
@@ -35,6 +35,7 @@ export async function GET(req: Request) {
       email: guest.email,
       phone: guest.phone,
       reward: welcomeRewardStatus(guest),
+      rewardValidUntil: guest.welcomeRewardValidUntil,
       birthdayReward: birthdayRewardStatus(guest),
     });
   } catch (err) {

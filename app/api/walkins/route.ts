@@ -4,8 +4,9 @@
 //     Logs a visit and returns a `deviceToken` that the page saves in the browser.
 //   - Returning device: { venue, returning: true, token? }. No form fields: the cookie set at the last
 //     check-in (or an older saved token) identifies the guest. Sent automatically when they scan the
-//     QR code (links page) or open /welcome, so it only counts during opening hours.
-// A guest has at most one visit per night, however they check in.
+//     QR code (links page) or open /welcome.
+// Both only work during opening hours (openNight() in lib/hours.ts), and a guest has at most one
+// visit per day, however they check in. The form counts one per email AND per phone number.
 // DELETE forgets the device ("Not you?").
 // Either way a visit = one WalkIn document + one Guest.visitHistory entry + Guest.visitCount + 1.
 // The database is ~0.2s away per query, so independent queries run in parallel (Promise.all).
@@ -18,15 +19,16 @@ import { walkInSchema, walkInReturningSchema } from "@/lib/validators";
 import { normalizePhone } from "@/lib/phone";
 import { isIpRateLimited, tooManyRequests } from "@/lib/rateLimit";
 import { PRIVACY_POLICY_VERSION } from "@/lib/privacy";
-import { welcomeRewardStatus } from "@/lib/rewards";
+import { welcomeRewardExpiry, welcomeRewardStatus } from "@/lib/rewards";
 import { sendWelcomeRewardEmail } from "@/lib/email";
 import { ensureGuestCode } from "@/lib/guestCodeStore";
 import { formatGuestCode } from "@/lib/guestCode";
-import { openNight, startOfLagosDay } from "@/lib/hours";
+import { hoursSummary, openNight } from "@/lib/hours";
 import { deviceTokenFromCookie, forgetDeviceCookies, rememberDevice } from "@/lib/walkinCookies";
 import { generateDeviceToken, hashToken } from "@/lib/tokens";
 
-const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+// Resending the form this soon after unlocking the reward shows the ticket again.
+const TICKET_WINDOW_MS = 10 * 60 * 1000;
 // Generous on purpose: guests on the venue Wi-Fi share one public IP.
 const RATE_LIMIT = { max: 30, windowSeconds: 10 * 60 };
 
@@ -93,7 +95,7 @@ async function returningCheckIn(body: unknown, isLimited: () => Promise<boolean>
       {
         $project: {
           firstName: 1, phone: 1, guestCode: 1, deviceToken: 1, lastWalkInAt: 1,
-          welcomeRewardUnlockedAt: 1, rewardsClaimed: 1, visits: 1,
+          welcomeRewardUnlockedAt: 1, welcomeRewardValidUntil: 1, rewardsClaimed: 1, visits: 1,
         },
       },
     ]),
@@ -166,6 +168,15 @@ async function returningCheckIn(body: unknown, isLimited: () => Promise<boolean>
 // ---------------------------------------------------------------- form check-in
 
 async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
+  const open = openNight();
+  if (!open) {
+    if (await isLimited()) return rateLimited();
+    return NextResponse.json(
+      { code: "CLOSED", message: `Check-in is only open when we are: ${hoursSummary()}. Please scan the code again then.` },
+      { status: 403 }
+    );
+  }
+
   const parsed = walkInSchema.safeParse(body);
   if (!parsed.success) {
     if (await isLimited()) return rateLimited();
@@ -182,9 +193,9 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
   // Every form check-in gets a fresh token for this browser (replacing any earlier device's).
   const deviceToken = generateDeviceToken();
 
-  // Same phone in the last 10 minutes, or same email earlier tonight = the same visit, not a new one.
-  // Respond as success so the guest sees the same screen again
-  // (including the reward ticket if this check-in is what unlocked it).
+  // One form per person per day. Same email today = the same visit: respond as success, so the guest
+  // sees the same screen again (including the reward ticket if this check-in is what unlocked it).
+  // Same phone number today with another email = refused, and nothing is saved.
   // Also: one welcome appetizer per phone number as well as per email. A new email with a phone
   // number we've already seen (on a walk-in or a reservation) doesn't unlock another one.
   const [limited, lastWithPhone, guests] = await Promise.all([
@@ -194,35 +205,41 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
   ]);
   if (limited) return rateLimited();
   const lastVisit = guests.find((g) => g.email === data.email)?.lastWalkInAt;
-  const recent =
-    (lastWithPhone && Date.now() - new Date(lastWithPhone.createdAt).getTime() < DUPLICATE_WINDOW_MS) ||
-    (lastVisit && new Date(lastVisit) >= startOfLagosDay());
   const phoneSeen = !!lastWithPhone || guests.some((g) => g.email !== data.email);
-  if (recent) {
+
+  const alreadyCheckedIn = async () => {
     const existing: any = await Guest.findOneAndUpdate(
       { email: data.email },
       { $set: { deviceToken: hashToken(deviceToken) } },
       { new: true }
     )
-      .select("phone guestCode welcomeRewardUnlockedAt rewardsClaimed")
+      .select("phone guestCode welcomeRewardUnlockedAt welcomeRewardValidUntil rewardsClaimed")
       .lean();
     const reward = welcomeRewardStatus(existing);
     const justUnlocked =
-      reward === "unclaimed" && Date.now() - new Date(existing.welcomeRewardUnlockedAt).getTime() < DUPLICATE_WINDOW_MS;
+      reward === "unclaimed" && Date.now() - new Date(existing.welcomeRewardUnlockedAt).getTime() < TICKET_WINDOW_MS;
     const res = NextResponse.json({
       success: true,
       duplicate: true,
       newGuest: justUnlocked,
       reward,
+      ...(justUnlocked && { rewardValidUntil: existing.welcomeRewardValidUntil }),
       ...(justUnlocked && existing.phone === phone && existing.guestCode && { guestCode: formatGuestCode(existing.guestCode) }),
       ...(existing && { deviceToken }),
     });
     return existing ? rememberDevice(res, deviceToken) : res;
+  };
+  if (lastVisit && new Date(lastVisit) >= open.since) return alreadyCheckedIn();
+  if (lastWithPhone && new Date(lastWithPhone.createdAt) >= open.since) {
+    return NextResponse.json(
+      { code: "ALREADY_CHECKED_IN", message: "This phone number has already checked in today. You can check in once per day." },
+      { status: 409 }
+    );
   }
 
   const now = new Date();
   const walkInId = new Types.ObjectId();
-  const { guest, isNew } = await upsertGuest(data.email, {
+  const saved = await upsertGuest(data.email, {
     firstName: data.firstName,
     lastName: data.lastName,
     phone,
@@ -232,7 +249,10 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
     deviceTokenHash: hashToken(deviceToken),
     unlockReward: !phoneSeen,
     now,
+    since: open.since,
   });
+  if (!saved) return alreadyCheckedIn(); // the same form, sent twice at the same moment
+  const { guest, isNew } = saved;
 
   const [guestCode] = await Promise.all([
     ensureGuestCode(guest),
@@ -258,7 +278,11 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
   // guest already has their Guest ID on screen. sendEmail() never throws and logs failures.
   const newGuest = isNew && !phoneSeen;
   if (newGuest) {
-    void sendWelcomeRewardEmail({ email: data.email, firstName: data.firstName, lastName: data.lastName, guestCode }, now);
+    void sendWelcomeRewardEmail(
+      { email: data.email, firstName: data.firstName, lastName: data.lastName, guestCode },
+      now,
+      guest.welcomeRewardValidUntil
+    );
   }
   const res = NextResponse.json(
     {
@@ -267,7 +291,7 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
       reward: welcomeRewardStatus(guest),
       deviceToken,
       // Only for the guest who just unlocked it: otherwise typing someone's email would reveal their ID.
-      ...(newGuest && { guestCode: formatGuestCode(guestCode) }),
+      ...(newGuest && { guestCode: formatGuestCode(guestCode), rewardValidUntil: guest.welcomeRewardValidUntil }),
     },
     { status: 201 }
   );
@@ -280,6 +304,7 @@ async function formCheckIn(body: unknown, isLimited: () => Promise<boolean>) {
  * earlier bookings; new guests are created from the walk-in details and (unless their phone
  * number was already used) unlock the welcome reward. isNew comes from the upsert itself,
  * so two simultaneous check-ins can't both unlock it.
+ * Returns null if this guest already has a visit since `since` (today).
  */
 async function upsertGuest(
   email: string,
@@ -293,11 +318,13 @@ async function upsertGuest(
     deviceTokenHash: string;
     unlockReward: boolean;
     now: Date;
+    since: Date;
   }
 ) {
   const run = () =>
     Guest.findOneAndUpdate(
-      { email },
+      // Already visited today: no match, so the upsert tries to insert and hits the unique email index.
+      { email, $or: [{ lastWalkInAt: { $exists: false } }, { lastWalkInAt: { $lt: info.since } }] },
       {
         $set: {
           lastWalkInAt: info.now,
@@ -311,7 +338,10 @@ async function upsertGuest(
           firstName: info.firstName,
           lastName: info.lastName,
           phone: info.phone,
-          ...(info.unlockReward && { welcomeRewardUnlockedAt: info.now }),
+          ...(info.unlockReward && {
+            welcomeRewardUnlockedAt: info.now,
+            welcomeRewardValidUntil: welcomeRewardExpiry(info.now),
+          }),
         },
       },
       { upsert: true, new: true, includeResultMetadata: true }
@@ -320,9 +350,15 @@ async function upsertGuest(
   try {
     res = await run();
   } catch (err: any) {
-    // Concurrent upserts on the unique email index: the second attempt finds the doc.
+    // Either another request just created this guest, or they have already visited today.
+    // Trying again tells the two apart.
     if (err?.code !== 11000) throw err;
-    res = await run();
+    try {
+      res = await run();
+    } catch (again: any) {
+      if (again?.code !== 11000) throw again;
+      return null;
+    }
   }
   return { guest: res.value as any, isNew: !res.lastErrorObject?.updatedExisting };
 }

@@ -5,6 +5,7 @@ import dbConnect from "@/lib/db";
 import Guest from "@/models/Guest";
 import { venueConfig } from "@/lib/venue.config";
 import { formatGuestCode, isSimpleGuestCode } from "@/lib/guestCode";
+import { formatRewardDate } from "@/lib/rewards";
 import { appUrl, unsubscribeOneClickUrl, unsubscribePageUrl } from "@/lib/unsubscribe";
 
 const escapeHtml = (s: unknown) =>
@@ -36,20 +37,46 @@ const link = (href: string, text: string) =>
 /** "09024590000" → "0902 459 0000" */
 const displayPhone = (n: string) => n.replace(/^(\d{4})(\d{3})(\d{4})$/, "$1 $2 $3");
 
+/** Footer line of the sign-up card and birthday emails: why they got it, without mentioning news or offers. */
+const SIGNUP_REASON = "You received this email because you signed up at Indigo.";
+const BIRTHDAY_REASON = "You received this email because you shared your birthday with Indigo.";
+
 /** Footer under the card: venue details and the unsubscribe link. Added to every email by sendEmail(). */
-function unsubscribeFooter(email: string) {
+function unsubscribeFooter(email: string, reason = "") {
+  const unsubscribe = `<a href="${unsubscribePageUrl(email)}" style="color:${C.muted};text-decoration:underline">Unsubscribe</a>`;
+  const note = reason
+    ? `${reason}<br>
+            ${unsubscribe}`
+    : `Don't want news, offers or birthday messages from Indigo?
+            ${unsubscribe}.<br>
+            You'll still receive confirmations for reservations you make.`;
   return `
         <tr><td style="padding:28px 24px 40px;text-align:center;font-family:${SANS};font-size:12px;line-height:1.7;color:${C.muted}">
           ${escapeHtml(venueConfig.name)}<br>
           ${escapeHtml(venueConfig.address)}<br>
           ${escapeHtml(displayPhone(venueConfig.phone))}
           <p style="margin:16px 0 0;font-family:${SANS};font-size:12px;line-height:1.7;color:${C.muted}">
-            Don't want news, offers or birthday messages from Indigo?
-            <a href="${unsubscribePageUrl(email)}" style="color:${C.muted};text-decoration:underline">Unsubscribe</a>.<br>
-            You'll still receive confirmations for reservations you make.
+            ${note}
           </p>
         </td></tr>`;
 }
+
+/** The same footer for the plain-text version. */
+const unsubscribeFooterText = (email: string, reason = "") =>
+  [
+    "--",
+    venueConfig.name,
+    venueConfig.address,
+    displayPhone(venueConfig.phone),
+    "",
+    ...(reason
+      ? [reason, `Unsubscribe: ${unsubscribePageUrl(email)}`]
+      : [
+          "Don't want news, offers or birthday messages from Indigo? Unsubscribe:",
+          unsubscribePageUrl(email),
+          "You'll still receive confirmations for reservations you make.",
+        ]),
+  ].join("\n");
 
 /** Full HTML document: cream page, centred 560px column (card + footer). */
 function emailDocument(card: string, footer: string) {
@@ -98,6 +125,10 @@ type SendEmailOptions = {
   to: string;
   subject: string;
   html: string;
+  /** Plain-text version of the body; the footer is added. Without it, only `html` is passed to Resend. */
+  text?: string;
+  /** The footer says this (why they got it) instead of mentioning news and offers. */
+  reason?: string;
   /**
    * "transactional" (booking confirmations etc.) is always sent.
    * "marketing" (birthday emails, events, offers) is skipped for guests who unsubscribed.
@@ -110,7 +141,7 @@ type SendEmailOptions = {
  * List-Unsubscribe headers, and respects opt-outs for marketing email.
  * Returns "sent", "skipped" (guest unsubscribed) or "failed".
  */
-export async function sendEmail({ to, subject, html, kind }: SendEmailOptions): Promise<"sent" | "skipped" | "failed"> {
+export async function sendEmail({ to, subject, html, text, reason, kind }: SendEmailOptions): Promise<"sent" | "skipped" | "failed"> {
   const email = to.trim().toLowerCase();
   try {
     if (kind === "marketing") {
@@ -131,7 +162,8 @@ export async function sendEmail({ to, subject, html, kind }: SendEmailOptions): 
       // Guest replies go to the Zoho inbox (the send. subdomain has no mailbox).
       replyTo: "team@indigobyfortys.com",
       subject,
-      html: emailDocument(html, unsubscribeFooter(email)),
+      html: emailDocument(html, unsubscribeFooter(email, reason)),
+      ...(text && { text: `${text}\n\n${unsubscribeFooterText(email, reason)}\n` }),
       headers: {
         "List-Unsubscribe": `<${unsubscribeOneClickUrl(email)}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -162,12 +194,13 @@ export async function sendEmail({ to, subject, html, kind }: SendEmailOptions): 
 /**
  * The white card: INDIGO wordmark, serif heading, body, sign-off. `preheader` is the grey
  * preview line inbox lists show next to the subject (hidden in the email itself).
+ * Without one, nothing hidden is added (Gmail warns that hidden text can count as spam).
  */
 function emailLayout(title: string, body: string, preheader = "") {
   return `
         <tr><td style="background:${C.card};border:1px solid ${C.rule};border-radius:4px;padding:40px 36px 36px">
-          <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${C.card}">${escapeHtml(preheader)}</div>
-          <p style="margin:0 0 32px;font-family:${SERIF};font-size:13px;letter-spacing:6px;color:${C.accent};text-align:center">INDIGO</p>
+${preheader && `          <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${C.card}">${escapeHtml(preheader)}</div>
+`}          <p style="margin:0 0 32px;font-family:${SERIF};font-size:13px;letter-spacing:6px;color:${C.accent};text-align:center">INDIGO</p>
           <h1 style="margin:0 0 28px;font-family:${SERIF};font-size:28px;line-height:1.25;font-weight:normal;color:${C.ink};text-align:center">${escapeHtml(title)}</h1>
           ${body}
           <p style="margin:32px 0 0;font-family:${SERIF};font-size:17px;font-style:italic;color:${C.ink}">Team Indigo</p>
@@ -238,6 +271,8 @@ export async function sendReminderEmail(booking: any, guest: any, event?: string
   const message = event
     ? `Don't forget, ${escapeHtml(event)} is happening tonight. We recommend arriving 15 minutes early.`
     : `We're looking forward to hosting you tonight. We recommend arriving 15 minutes early.`;
+  // Opens WhatsApp with the reservation filled in, so staff can find and cancel it.
+  const cancelText = `Hi Indigo, I can no longer make my reservation ${booking.reference} (${booking.date} at ${booking.time}).`;
   const result = await sendEmail({
     kind: "transactional",
     to: guest.email,
@@ -252,7 +287,8 @@ export async function sendReminderEmail(booking: any, guest: any, event?: string
             ["Party", guestsLabel(booking.partySize)],
             ["Reference", booking.reference],
           ])}
-          ${p(`Running late or need to change something? Call or WhatsApp us on ${escapeHtml(displayPhone(venueConfig.phone))}.`, `font-size:14px;color:${C.muted};margin:0`)}`,
+          ${p(`<strong>No longer coming?</strong> Please let us know so we can release your table: call or WhatsApp us on ${link(`https://wa.me/${venueConfig.whatsapp}?text=${encodeURIComponent(cancelText)}`, displayPhone(venueConfig.phone))}.`)}
+          ${p("Running late or need to change something? Reach us on the same number.", `font-size:14px;color:${C.muted};margin:0`)}`,
       `Your table is at ${fmtTime(booking.time)} tonight`
     ),
   });
@@ -285,64 +321,67 @@ export async function sendThankYouEmail(booking: any, guest: any) {
  */
 export async function sendBirthdayEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, validUntil: Date) {
   const until = validUntil.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long" });
-  const image = `${appUrl()}/images/appetizer.jpg`;
   const result = await sendEmail({
     kind: "marketing",
     to: guest.email,
-    subject: `Happy birthday, ${guest.firstName} · a gift from Indigo`,
+    subject: `Happy birthday, ${guest.firstName}`,
+    // Plain on purpose, like sendWelcomeRewardEmail(): no photo and no offer wording, so Gmail is
+    // less likely to file it under Promotions. No hidden preview line either.
     html: emailLayout(
       `Happy birthday, ${guest.firstName}`,
-      `${p("Everyone at Indigo wishes you a wonderful birthday. To celebrate, your next appetizer is on us.")}
-          <p style="margin:28px 0;text-align:center">
-            <img src="${image}" width="200" alt="Complimentary appetizer" style="display:inline-block;width:200px;max-width:100%;height:auto;border-radius:4px" />
-          </p>
-          <p style="margin:0 0 4px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.muted};text-align:center">Birthday reward</p>
-          <p style="margin:0 0 20px;font-family:${SERIF};font-size:22px;color:${C.ink};text-align:center">Complimentary appetizer</p>
+      `${p("All of us at Indigo wish you a wonderful birthday. We'd love to celebrate with you, so there's an appetizer waiting for you at the rooftop this week.")}
           ${guestCodeBox(guest.guestCode)}
           ${detailsTable([
-            ["Guest", `${guest.firstName} ${guest.lastName}`],
-            ["Valid until", until],
-            ["Limit", "One per guest"],
+            ["Name", `${guest.firstName} ${guest.lastName}`],
+            ["Includes", "One appetizer"],
+            ["Use it by", until],
           ])}
-          <p style="margin:0 0 8px;font-family:${SANS};font-size:15px;font-weight:bold;color:${C.ink}">How to claim it</p>
-          ${p(`Visit us by ${escapeHtml(until)} and give your host your Guest ID, <strong>${escapeHtml(formatGuestCode(guest.guestCode))}</strong>, before you order.`)}
-          ${p(`Celebrating with friends? ${link(`${appUrl()}/reservations`, "Reserve your table")}.`, "margin:0")}`,
-      `Your Guest ID is ${formatGuestCode(guest.guestCode)}. Your birthday appetizer is on us this week.`
+          ${p("Give your host your Guest ID before you order. It can be used once.")}
+          ${p(`Coming with friends? ${link(`${appUrl()}/reservations`, "Reserve your table")}.`, "margin:0")}`
     ),
+    reason: BIRTHDAY_REASON,
   });
   return result === "sent";
 }
 
 /**
- * Welcome reward for a first-time walk-in (sent by POST /api/walkins when the guest is new).
+ * The card for a first-time walk-in (sent by POST /api/walkins when the guest is new).
  * Transactional: the guest just asked for it at check-in. Staff redeem it from the Walk-ins tab.
+ * Deliberately as plain as the reservation confirmation (no images, no offer wording, code shown
+ * like a booking reference), so Gmail doesn't file it under Promotions. Keep the two alike.
  */
-export async function sendWelcomeRewardEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, issuedAt: Date) {
-  const issued = issuedAt.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" });
-  const image = `${appUrl()}/images/appetizer.jpg`;
+export async function sendWelcomeRewardEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, issuedAt: Date, validUntil: Date) {
+  const code = formatGuestCode(guest.guestCode);
+  const intro = "This is the card you requested when you signed up at Indigo.";
+  const howTo = "It covers one appetizer on your next visit. Give your host the card code before you order.";
+  const note = "The card can be used once.";
+  const rows: [string, string][] = [
+    ["Name", `${guest.firstName} ${guest.lastName}`],
+    ["Card code (Guest ID)", code],
+    ["Issued", formatRewardDate(issuedAt)],
+    ["Expiry date", formatRewardDate(validUntil)],
+  ];
   const result = await sendEmail({
     kind: "transactional",
     to: guest.email,
-    subject: "Your complimentary appetizer at Indigo",
+    subject: `${guest.firstName}, your card for Indigo is ready`,
     html: emailLayout(
-      "Welcome to Indigo",
-      `${p(`Hi ${escapeHtml(guest.firstName)}, thank you for visiting us. As a welcome, your next appetizer is on the house.`)}
-          <p style="margin:28px 0;text-align:center">
-            <img src="${image}" width="200" alt="Complimentary appetizer" style="display:inline-block;width:200px;max-width:100%;height:auto;border-radius:4px" />
-          </p>
-          <p style="margin:0 0 4px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.muted};text-align:center">Welcome reward</p>
-          <p style="margin:0 0 20px;font-family:${SERIF};font-size:22px;color:${C.ink};text-align:center">Complimentary appetizer</p>
-          ${guestCodeBox(guest.guestCode)}
-          ${detailsTable([
-            ["Guest", `${guest.firstName} ${guest.lastName}`],
-            ["Issued", issued],
-            ["Valid", "Your next visit · one per guest"],
-          ])}
-          <p style="margin:0 0 8px;font-family:${SANS};font-size:15px;font-weight:bold;color:${C.ink}">How to claim it</p>
-          ${p(`On your next visit, give your host your Guest ID, <strong>${escapeHtml(formatGuestCode(guest.guestCode))}</strong>, before you order.`)}
-          ${p(`The reward is linked to ${escapeHtml(guest.email)} and your phone number, and can be used once.`, `font-size:14px;color:${C.muted};margin:0`)}`,
-      `Your Guest ID is ${formatGuestCode(guest.guestCode)}. Your next appetizer is on us.`
+      "Your card is ready",
+      `${p(`Dear ${escapeHtml(guest.firstName)},`)}
+          ${p(intro)}
+          ${detailsTable(rows)}
+          ${p(howTo)}
+          ${p(note, `font-size:14px;color:${C.muted};margin:0`)}`
     ),
+    reason: SIGNUP_REASON,
+    text: [
+      `Dear ${guest.firstName},`,
+      intro,
+      rows.map(([label, value]) => `${label}: ${value}`).join("\n"),
+      howTo,
+      note,
+      "Team Indigo",
+    ].join("\n\n"),
   });
   return result === "sent";
 }

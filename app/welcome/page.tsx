@@ -2,6 +2,10 @@
 import type { Metadata } from "next";
 import SiteShell from "@/components/site/SiteShell";
 import WalkInForm from "@/components/WalkInForm";
+import { openNight } from "@/lib/hours";
+
+// The form only shows during opening hours, by the server's clock, so the page can't be prebuilt.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Welcome | Indigo by Fortys",
@@ -15,7 +19,7 @@ export const metadata: Metadata = {
 export default function WelcomePage() {
   return (
     <SiteShell>
-      <WalkInForm venue="indigo" />
+      <WalkInForm venue="indigo" open={!!openNight()} />
     </SiteShell>
   );
 }

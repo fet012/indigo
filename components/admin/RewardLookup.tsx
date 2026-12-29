@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { admin } from "@/lib/adminUi";
 import { formatGuestCode } from "@/lib/guestCode";
-import type { RewardStatus } from "@/lib/rewards";
+import type { RewardStatus, WelcomeRewardStatus } from "@/lib/rewards";
+import WelcomeRewardNote from "@/components/admin/WelcomeRewardNote";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 type Found = {
@@ -14,7 +15,8 @@ type Found = {
   name: string;
   email: string;
   phone: string;
-  reward: RewardStatus;
+  reward: WelcomeRewardStatus;
+  rewardValidUntil?: string;
   birthdayReward: RewardStatus;
 };
 
@@ -55,8 +57,9 @@ export default function RewardLookup({ onRedeemed }: { onRedeemed: (guestId: str
     try {
       const res = await fetch(`/api/admin/walkins/${found.walkInId}/redeem`, { method: "PATCH" });
       const data = await res.json().catch(() => ({}));
-      // 409 = already redeemed (e.g. by another staff member): show it as redeemed too.
-      if (res.ok || res.status === 409) markRedeemed("reward");
+      // 409 = expired, or already redeemed (e.g. by another staff member): show that status.
+      if (data.reward === "expired") setFound({ ...found, reward: "expired" });
+      else if (res.ok || res.status === 409) markRedeemed("reward");
       if (!res.ok) setError(data.message || "Couldn't redeem the reward. Please try again.");
     } catch {
       setError("Network error. Please try again.");
@@ -95,6 +98,7 @@ export default function RewardLookup({ onRedeemed }: { onRedeemed: (guestId: str
             {found.reward === "unclaimed" && (
               <button type="button" onClick={redeemWelcome} disabled={busy} className={admin.btn}>Redeem welcome appetizer</button>
             )}
+            <WelcomeRewardNote status={found.reward} validUntil={found.rewardValidUntil} />
             {found.reward === "redeemed" && <p className="text-sm font-semibold text-gray-800">Welcome appetizer already redeemed</p>}
             <BirthdayReward guestId={found.guestId} name={found.name} status={found.birthdayReward} onRedeemed={() => markRedeemed("birthdayReward")} />
             {found.reward === "none" && found.birthdayReward === "none" && (

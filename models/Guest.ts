@@ -21,6 +21,7 @@ export interface IGuest extends Document {
   firstWalkInAt?: Date; // set by /api/walkins; visit counts come from the WalkIn collection
   lastWalkInAt?: Date;
   welcomeRewardUnlockedAt?: Date; // set when a NEW guest checks in at /welcome (free appetizer)
+  welcomeRewardValidUntil?: Date; // last moment to redeem it; missing on older cards, which never expire
   // Latest birthday reward (free appetizer), issued by GET /api/cron/birthdays. One per guest per year.
   birthdayReward?: { year: number; issuedAt: Date; validUntil: Date };
   rewardsClaimed: Array<{
@@ -62,6 +63,7 @@ const GuestSchema = new Schema<IGuest>(
     firstWalkInAt: Date,
     lastWalkInAt: Date,
     welcomeRewardUnlockedAt: Date,
+    welcomeRewardValidUntil: Date,
     birthdayReward: { type: { year: Number, issuedAt: Date, validUntil: Date }, default: undefined },
     rewardsClaimed: [{
       _id: false,
