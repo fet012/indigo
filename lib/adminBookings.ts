@@ -23,7 +23,7 @@ export type AdminBooking = {
     lastName: string;
     phone: string;
     email: string;
-    birthdayReward: RewardStatus; // birthday appetizer, while it's valid
+    birthdayReward: RewardStatus; // birthday dessert, while it's valid
   };
 };
 

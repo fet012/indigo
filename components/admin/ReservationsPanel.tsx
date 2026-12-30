@@ -195,7 +195,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
     }
   }
 
-  // Birthday appetizer redeemed: update every row (and cached day) for that guest.
+  // Birthday treat redeemed: update every row (and cached day) for that guest.
   function markBirthdayRedeemed(guestId: string) {
     const apply = (l: AdminBooking[] | null) =>
       l?.map((b) => (b.guest._id === guestId ? { ...b, guest: { ...b.guest, birthdayReward: "redeemed" as const } } : b)) ?? null;

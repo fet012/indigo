@@ -1,5 +1,5 @@
 // app/api/admin/guests/[id]/birthday-reward/route.ts
-// Staff-only. PATCH redeems the guest's birthday appetizer. The update only matches while this
+// Staff-only. PATCH redeems the guest's birthday treat. The update only matches while this
 // year's reward is still valid and unclaimed, so it can never be redeemed twice.
 import { NextResponse } from "next/server";
 import { isValidObjectId } from "mongoose";
@@ -17,7 +17,7 @@ export async function PATCH(_req: Request, { params }: { params: { id: string } 
   const guest: any = await Guest.findById(params.id).select("birthdayReward").lean();
   const year = guest?.birthdayReward?.year;
   if (!year) {
-    return NextResponse.json({ code: "NOT_REDEEMABLE", message: "This guest has no birthday appetizer." }, { status: 409 });
+    return NextResponse.json({ code: "NOT_REDEEMABLE", message: "This guest has no birthday treat." }, { status: 409 });
   }
 
   const now = new Date();
@@ -33,7 +33,7 @@ export async function PATCH(_req: Request, { params }: { params: { id: string } 
 
   if (result.modifiedCount === 0) {
     return NextResponse.json(
-      { code: "NOT_REDEEMABLE", message: "This birthday appetizer has already been redeemed, or it has expired." },
+      { code: "NOT_REDEEMABLE", message: "This birthday treat has already been redeemed, or it has expired." },
       { status: 409 }
     );
   }

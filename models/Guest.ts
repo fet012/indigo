@@ -22,7 +22,7 @@ export interface IGuest extends Document {
   lastWalkInAt?: Date;
   welcomeRewardUnlockedAt?: Date; // set when a NEW guest checks in at /welcome (free appetizer)
   welcomeRewardValidUntil?: Date; // last moment to redeem it; missing on older cards, which never expire
-  // Latest birthday reward (free appetizer), issued by GET /api/cron/birthdays. One per guest per year.
+  // Latest birthday reward (a dessert), issued by GET /api/cron/birthdays. One per guest per year.
   birthdayReward?: { year: number; issuedAt: Date; validUntil: Date };
   rewardsClaimed: Array<{
     type: "welcome_appetizer" | "birthday_appetizer";

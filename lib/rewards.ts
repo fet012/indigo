@@ -1,16 +1,17 @@
-// lib/rewards.ts — guest rewards (free appetizers).
+// lib/rewards.ts — guest rewards (welcome appetizer, birthday dessert).
 //   - Welcome: one per new walk-in guest (email and phone never seen before), valid for
 //     WELCOME_REWARD_DAYS. Cards from before expiry dates existed have none and never expire.
 //   - Birthday: one per guest per year, emailed on their birthday, valid for BIRTHDAY_REWARD_DAYS.
 import { startOfLagosDay } from "./hours";
 
 export const WELCOME_REWARD = "welcome_appetizer" as const;
+/** Stored name from when the treat was an appetizer. Kept so existing claims still count; it's a dessert now. */
 export const BIRTHDAY_REWARD = "birthday_appetizer" as const;
 
 /** The welcome appetizer can be redeemed on the day it's issued and the 14 days after it. */
 export const WELCOME_REWARD_DAYS = 14;
 
-/** The birthday appetizer can be redeemed on the birthday and the 7 days after it. */
+/** The birthday dessert can be redeemed on the birthday and the 7 days after it. */
 export const BIRTHDAY_REWARD_DAYS = 7;
 
 export type RewardStatus = "none" | "unclaimed" | "redeemed";

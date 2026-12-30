@@ -198,11 +198,14 @@
 - `RESEND_API_KEY` and `EMAIL_FROM` come only from the environment; if either is missing, sends fail
   (logged with `console.error`).
 
-## Feature: Birthday email + appetizer
+## Feature: Birthday email + dessert
+- The email says "Desserts with your next meal" (owner's wording: no "free", no "one") (an appetizer on cards emailed before 31 Dec 2026, so the dashboard says "birthday treat").
+  The stored type is still `birthday_appetizer`; don't rename it. The welcome reward is still an appetizer.
 - Email kept plain like the welcome one (no photo, no offer wording such as "free" or "gift") to stay out of Gmail's Promotions tab.
 - `GET /api/cron/birthdays` (same `CRON_SECRET` auth as reminders, `lib/cron.ts`), run daily by a cPanel cron
   (e.g. 09:00). Emails guests whose `Guest.birthday` is today (`sendBirthdayEmail()`, `kind: "marketing"`,
-  so unsubscribed guests are skipped), and catches up on the last 2 days if a run was missed.
+  so unsubscribed guests are skipped). Never sent after the day itself (`CATCH_UP_DAYS = 0`, owner's request); run the cron
+  several times a day to cover a missed run (one email per guest per year).
 - Reward: one per guest per year (`Guest.birthdayReward { year, issuedAt, validUntil }`) and per phone number
   per year; valid on the birthday + 7 days (`BIRTHDAY_REWARD_DAYS` in `lib/rewards.ts`). 29 Feb → 28 Feb.
 - Staff redeem with `components/admin/BirthdayReward.tsx` (Reservations + Walk-ins rows) →

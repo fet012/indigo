@@ -315,27 +315,26 @@ export async function sendThankYouEmail(booking: any, guest: any) {
 }
 
 /**
- * Birthday email with a complimentary appetizer, sent by GET /api/cron/birthdays on the
+ * Birthday email with a complimentary dessert, sent by GET /api/cron/birthdays on the
  * guest's birthday. "marketing": guests who unsubscribed don't get it.
  * `validUntil` is the last moment the reward can be redeemed (end of day, Lagos time).
  */
 export async function sendBirthdayEmail(guest: { email: string; firstName: string; lastName: string; guestCode: string }, validUntil: Date) {
-  const until = validUntil.toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long" });
   const result = await sendEmail({
     kind: "marketing",
     to: guest.email,
     subject: `Happy birthday, ${guest.firstName}`,
-    // Plain on purpose, like sendWelcomeRewardEmail(): no photo and no offer wording, so Gmail is
-    // less likely to file it under Promotions. No hidden preview line either.
+    // Plain on purpose, like sendWelcomeRewardEmail(): no photo, hidden preview line or offer wording
+    // ("free"), so Gmail is less likely to file it under Promotions.
     html: emailLayout(
       `Happy birthday, ${guest.firstName}`,
-      `${p("All of us at Indigo wish you a wonderful birthday. We'd love to celebrate with you, so there's an appetizer waiting for you at the rooftop this week.")}
+      `${p("All of us at Indigo wish you a wonderful birthday. We'd love to celebrate with you, so enjoy our new desserts with your next meal at the rooftop.")}
           ${guestCodeBox(guest.guestCode)}
           ${detailsTable([
             ["Name", `${guest.firstName} ${guest.lastName}`],
-            ["Includes", "One appetizer"],
-            ["Use it by", until],
+            ["Includes", "Desserts with your next meal"],
           ])}
+          ${p(`<strong>This card will expire on ${formatRewardDate(validUntil)}.</strong>`)}
           ${p("Give your host your Guest ID before you order. It can be used once.")}
           ${p(`Coming with friends? ${link(`${appUrl()}/reservations`, "Reserve your table")}.`, "margin:0")}`
     ),
