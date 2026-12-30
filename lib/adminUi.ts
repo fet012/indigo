@@ -16,9 +16,6 @@ export const admin = {
 
   thead: "border-b border-desk-field/50",
   th: "whitespace-nowrap px-3 py-2.5 text-left text-sm font-medium text-muted first:pl-0 last:pr-0",
-  td: "px-3 py-4 align-top first:pl-0 last:pr-0",
-  tbody: "divide-y divide-desk-line text-sm",
-  row: "transition-colors hover:bg-desk-hover",
 
   // Lists that are a table from 1280px and stacked blocks below it, so nothing is cut off on phones.
   // Put `stackTable` on <table>, `stackHead` on <thead>, and so on; each cell says where it sits in the block.
@@ -52,8 +49,6 @@ export const admin = {
   skeleton: "block rounded bg-desk-line motion-safe:animate-pulse",
   dialog:
     "m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] overflow-y-auto whitespace-normal rounded-xl bg-white p-0 text-left font-admin text-gray-950 shadow-soft backdrop:bg-night/70 motion-safe:animate-fade-in",
-  // Still used by the old dialogs. Delete once the last one is converted (stage 3).
-  scrim: "bg-night/60 motion-safe:animate-fade-in",
 
   notice: {
     good: "border-green-700 bg-green-50 text-green-900",

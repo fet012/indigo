@@ -2,6 +2,8 @@
 // Staff "New reservation" (e.g. a large party that phoned in). Saved like any booking,
 // but the server skips the daily guest limit and online rules (party size, opening hours).
 import { useEffect, useRef, useState } from "react";
+import Dialog, { DialogHeader } from "@/components/admin/Dialog";
+import Notice from "@/components/admin/Notice";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
 
@@ -18,7 +20,7 @@ type Form = {
   sendConfirmation: boolean;
 };
 
-const label = "block text-sm font-semibold text-black";
+const label = admin.label;
 
 export default function NewReservationDialog({
   defaultDate,
@@ -40,11 +42,8 @@ export default function NewReservationDialog({
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
-    firstField.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    firstField.current?.focus(); // runs after Dialog has opened, which would focus Close
+  }, []);
 
   // Show how full the chosen day is (informational only: staff may go over the limit).
   useEffect(() => {
@@ -92,22 +91,13 @@ export default function NewReservationDialog({
   }
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto ${admin.scrim} p-4`} onClick={onClose}>
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-res-title"
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        className={`${admin.card} ${admin.dialog} my-8 w-full max-w-xl p-5 font-admin text-black`}
-      >
-        <div className="flex items-center justify-between">
-          <h2 id="new-res-title" className="text-xl font-bold">New reservation</h2>
-          <button type="button" onClick={onClose} className={admin.btnOutline}>Close</button>
-        </div>
+    <Dialog labelledBy="new-res-title" onClose={onClose}>
+      <form onSubmit={submit}>
+        <DialogHeader id="new-res-title" title="New reservation" onClose={onClose} />
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
+        <h3 className="mt-5 text-sm font-medium text-muted">Booking</h3>
+        <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="nr-date" className={label}>Date</label>
             <input ref={firstField} id="nr-date" type="date" required value={f.date} onChange={(e) => set("date", e.target.value)} className={`${admin.input} mt-1 w-full`} />
           </div>
@@ -121,7 +111,7 @@ export default function NewReservationDialog({
           </div>
         </div>
 
-        <p className={`mt-2 text-sm font-semibold ${overLimit ? "text-amber-800" : "text-gray-800"}`}>
+        <p className={`mt-3 text-sm ${overLimit ? "font-semibold text-amber-900" : "font-medium text-muted"}`}>
           {booked === null
             ? "Checking how full this date is…"
             : overLimit
@@ -129,7 +119,8 @@ export default function NewReservationDialog({
               : `${booked} of ${capacity} guests already booked for this date.`}
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <h3 className="mt-6 border-t border-desk-line pt-5 text-sm font-medium text-muted">Guest</h3>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="nr-first" className={label}>First name</label>
             <input id="nr-first" required value={f.firstName} onChange={(e) => set("firstName", e.target.value)} className={`${admin.input} mt-1 w-full`} />
@@ -156,18 +147,18 @@ export default function NewReservationDialog({
           </div>
         </div>
 
-        <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={f.sendConfirmation} onChange={(e) => set("sendConfirmation", e.target.checked)} className="h-5 w-5 accent-[#4C01A0]" />
+        <label className="mt-3 flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-semibold text-gray-950">
+          <input type="checkbox" checked={f.sendConfirmation} onChange={(e) => set("sendConfirmation", e.target.checked)} className="h-5 w-5 shrink-0 accent-indigo-500" />
           Email the guest a confirmation
         </label>
 
-        {error && <p role="alert" className="mt-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
+        {error && <Notice tone="bad" role="alert" className="mt-4">{error}</Notice>}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className={admin.btnOutline}>Cancel</button>
           <button type="submit" disabled={saving} className={admin.btn}>{saving ? "Saving…" : "Save reservation"}</button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

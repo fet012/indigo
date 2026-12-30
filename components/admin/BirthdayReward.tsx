@@ -11,11 +11,14 @@ export default function BirthdayReward({
   name,
   status,
   onRedeemed,
+  main = false,
 }: {
   guestId?: string;
   name: string;
   status: RewardStatus;
   onRedeemed: (guestId: string) => void;
+  /** Solid button, for the reward lookup where redeeming is the main action. */
+  main?: boolean;
 }) {
   const { confirmAction, showError } = useFeedback();
   const [busy, setBusy] = useState(false);
@@ -43,7 +46,7 @@ export default function BirthdayReward({
   }
 
   return (
-    <button onClick={redeem} disabled={busy} className={`${admin.btnOutline} mt-2`}>
+    <button onClick={redeem} disabled={busy} className={`${main ? admin.btn : admin.btnOutline} mt-2`}>
       {busy ? "Redeeming…" : "Redeem birthday treat"}
     </button>
   );

@@ -1,9 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
 import { admin } from "@/lib/adminUi";
 import { downloadExport } from "@/lib/download";
+import Dialog, { DialogHeader } from "@/components/admin/Dialog";
+import EmptyState from "@/components/admin/EmptyState";
+import { useFeedback } from "@/components/admin/Feedback";
+import Notice from "@/components/admin/Notice";
+import PageHeader from "@/components/admin/PageHeader";
 import SkeletonRows from "@/components/admin/SkeletonRows";
+import StatStrip from "@/components/admin/StatStrip";
 import RewardLookup from "@/components/admin/RewardLookup";
 import type { WelcomeRewardStatus } from "@/lib/rewards";
 import WelcomeRewardNote from "@/components/admin/WelcomeRewardNote";
@@ -36,10 +42,12 @@ const TYPE_TAGS = [
 ] as const;
 type TypeKey = (typeof TYPE_TAGS)[number]["key"];
 
+const FILTERS = "-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 scrollbar-none sm:-mx-1.5 sm:flex-wrap sm:px-1.5";
+
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short" });
 const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString("en-US", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit" }); // "7:30 PM", as in Reservations
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 23 → "23rd". */
 function ordinal(n: number) {
@@ -62,58 +70,33 @@ function VisitHistoryDialog({ walkIn, onClose }: { walkIn: WalkInRow; onClose: (
       .catch(() => setError("Couldn't load the visit history. Please try again."));
   }, [walkIn._id]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div className={`fixed inset-0 z-50 flex items-center justify-center ${admin.scrim} p-4`} onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="visit-history-title"
-        onClick={(e) => e.stopPropagation()}
-        className={`flex max-h-[85vh] w-full max-w-md flex-col rounded-xl bg-white ${admin.dialog}`}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5">
-          <div>
-            <h3 id="visit-history-title" className="text-lg font-bold text-gray-950">Visit history</h3>
-            <p className="mt-0.5 text-[15px] font-semibold text-gray-900">{walkIn.firstName} {walkIn.lastName}</p>
-            <p className={admin.email}>{walkIn.email}</p>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-gray-700 hover:bg-gray-100">
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div className="overflow-y-auto p-5">
-          {error ? (
-            <p className="font-semibold text-red-700">{error}</p>
-          ) : !visits ? (
-            <p className="font-semibold text-gray-900">Loading…</p>
-          ) : (
-            <>
-              <p className="mb-3 text-sm font-semibold text-gray-900">
-                {visits.length} {visits.length === 1 ? "visit" : "visits"}
-              </p>
-              <ol className="divide-y divide-gray-200">
-                {visits.map((v, i) => (
-                  <li key={v.visitedAt + i} className="flex items-center justify-between py-2.5 text-sm">
-                    <span className="font-bold text-gray-950">{ordinal(visits.length - i)} visit</span>
-                    <span className="font-medium text-gray-900">
-                      {new Date(v.visitedAt).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                      {" · "}
-                      {fmtTime(v.visitedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    <Dialog labelledBy="visit-history-title" onClose={onClose} width="max-w-md">
+      <DialogHeader id="visit-history-title" title={`${walkIn.firstName} ${walkIn.lastName}`} onClose={onClose} />
+      <p className={`${admin.phone} mt-1`}>{walkIn.phone}</p>
+      <p className={admin.email}>{walkIn.email}</p>
+      <h3 className="mt-6 border-b border-desk-line pb-2 text-sm font-medium text-muted">
+        Visit history{visits ? ` · ${visits.length} ${visits.length === 1 ? "visit" : "visits"}` : ""}
+      </h3>
+      {error ? (
+        <Notice tone="bad" role="alert" className="mt-4">{error}</Notice>
+      ) : !visits ? (
+        <p role="status" className="py-4 text-sm font-medium text-muted">Loading…</p>
+      ) : (
+        <ol className="divide-y divide-desk-line">
+          {visits.map((v, i) => (
+            <li key={v.visitedAt + i} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3 text-sm">
+              <span className="font-semibold text-gray-950">{ordinal(visits.length - i)} visit</span>
+              <span className="font-medium tabular-nums text-gray-950">
+                {new Date(v.visitedAt).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                {" · "}
+                {fmtTime(v.visitedAt)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Dialog>
   );
 }
 
@@ -142,6 +125,8 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
   const [error, setError] = useState("");
   const [redeeming, setRedeeming] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<WalkInRow | null>(null);
+  const closeHistory = useCallback(() => setHistoryFor(null), []);
+  const { confirmAction, showError } = useFeedback();
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -154,7 +139,12 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
 
   // One reward per guest: on success, mark every row for that email as redeemed (or expired, if the server says so).
   async function redeem(w: WalkInRow) {
-    if (!confirm(`Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}?${w.guestCode ? ` Check their Guest ID is ${w.guestCode}.` : ""} This can only be done once.`)) return;
+    const ok = await confirmAction({
+      title: `Redeem the complimentary appetizer for ${w.firstName} ${w.lastName}?`,
+      body: `${w.guestCode ? `Check their Guest ID is ${w.guestCode}. ` : ""}This can only be done once.`,
+      action: "Redeem",
+    });
+    if (!ok) return;
     setRedeeming(w._id);
     try {
       const res = await fetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
@@ -163,9 +153,9 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
         const reward: WelcomeRewardStatus = data.reward === "expired" ? "expired" : "redeemed";
         setRows((rs) => rs.map((r) => (r.email === w.email ? { ...r, reward } : r)));
       }
-      if (!res.ok) alert(data.message || "Couldn't redeem the reward. Please try again.");
+      if (!res.ok) showError(data.message || "Couldn't redeem the reward. Please try again.");
     } catch {
-      alert("Network error. Please try again.");
+      showError("Network error. Please try again.");
     } finally {
       setRedeeming(null);
     }
@@ -201,118 +191,112 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
 
   return (
     <>
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className={admin.h2}>Walk-ins</h1>
-          <p className={admin.sub}>Guests who checked in with the QR code.</p>
-        </div>
-        <button onClick={exportExcel} disabled={exporting} className={admin.btn}>
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-          {exporting ? "Preparing…" : "Export Excel"}
-        </button>
-      </div>
-      {exportError && <p role="alert" className="mb-6 text-sm font-semibold text-red-700">{exportError}</p>}
+      <PageHeader
+        title="Walk-ins"
+        sub="Guests who checked in with the QR code."
+        action={
+          <button onClick={exportExcel} disabled={exporting} className={`${admin.btnOutline} w-full sm:w-auto`}>
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            {exporting ? "Preparing…" : "Export Excel"}
+          </button>
+        }
+      />
+      {exportError && <Notice tone="bad" role="alert" className="mb-6">{exportError}</Notice>}
 
       <RewardLookup
         onRedeemed={(guestId, kind) => setRows((rs) => rs.map((r) => (r.guestId === guestId ? { ...r, [kind]: "redeemed" } : r)))}
       />
 
-      <div className="mb-6 space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+      {/* On phones each line of filters scrolls sideways. The padding leaves room for the focus ring. */}
+      <div className="mb-8 space-y-1">
+        <div role="group" aria-label="Period" className={FILTERS}>
           {RANGE_KEYS.map((k) => (
             <Tag key={k} active={range === k} onClick={() => setRange(k)}>{RANGE_LABELS[k]}</Tag>
           ))}
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div role="group" aria-label="Type of guest" className={FILTERS}>
             {TYPE_TAGS.map((t) => (
               <Tag key={t.key} active={type === t.key} onClick={() => setType(t.key)}>{t.label}</Tag>
             ))}
           </div>
           <input
             type="search"
+            aria-label="Search walk-ins by name, email or phone"
             placeholder="Search name, email or phone"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={`${admin.input} w-full sm:ml-auto sm:w-80`}
+            className={`${admin.input} mt-1 w-full sm:mt-0 sm:w-72`}
           />
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-        {[
-          { label: "Check-ins", value: stats?.total },
-          { label: "Unique guests", value: stats?.uniqueGuests },
-          { label: "New guests", value: stats?.newGuests },
-          { label: "Returning guests", value: stats?.returningGuests },
-        ].map((st) => (
-          <div key={st.label} className={`${admin.card} p-4 md:p-5`}>
-            <p className={admin.statLabel}>{st.label}</p>
-            <p className={admin.statValue}>{stats ? st.value ?? 0 : "–"}</p>
-          </div>
-        ))}
-      </div>
+      <StatStrip
+        stats={[
+          { label: "Check-ins", value: stats ? stats.total ?? 0 : "–" },
+          { label: "Unique guests", value: stats ? stats.uniqueGuests ?? 0 : "–" },
+          { label: "New guests", value: stats ? stats.newGuests ?? 0 : "–" },
+          { label: "Returning guests", value: stats ? stats.returningGuests ?? 0 : "–" },
+        ]}
+      />
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
+      {error ? (
+        <Notice tone="bad" role="alert">{error}</Notice>
+      ) : !loading && rows.length === 0 ? (
+        <EmptyState title="No walk-ins match these filters.">Try a longer period, or clear the search.</EmptyState>
+      ) : (
+        // While new results load, the old ones stay in place, dimmed. Placeholders only when there's nothing to keep.
+        <table aria-busy={loading} className={`${admin.stackTable} transition-opacity duration-150 ${loading && rows.length ? "opacity-60" : ""}`}>
+          <thead className={admin.stackHead}>
             <tr className={admin.thead}>
               <th className={admin.th}>When</th>
               <th className={admin.th}>Guest</th>
-              <th className={`${admin.th} hidden md:table-cell`}>Contact</th>
+              <th className={admin.th}>Contact</th>
               <th className={admin.th}>Visits</th>
               <th className={admin.th}>Reward</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
-            {loading ? (
+          <tbody className={admin.stackBody}>
+            {rows.length === 0 ? (
               <SkeletonRows cols={5} label="Loading walk-ins…" />
-            ) : error ? (
-              <tr><td colSpan={5} className="p-6 text-center font-semibold text-red-700">{error}</td></tr>
-            ) : rows.length === 0 ? (
-              <tr><td colSpan={5} className="p-6 text-center font-semibold text-gray-900">No walk-ins match these filters.</td></tr>
             ) : (
               rows.map((w) => (
-                <tr key={w._id} className="transition-colors hover:bg-gray-50">
-                  <td className={`${admin.td} whitespace-nowrap`}>
-                    <p className="text-[15px] font-bold text-gray-950">{fmtTime(w.createdAt)}</p>
-                    <p className="text-sm font-semibold text-gray-900">{fmtDate(w.createdAt)}</p>
+                <tr key={w._id} className={admin.stackRow}>
+                  <td className={`${admin.stackTd} col-start-1 row-start-1 whitespace-nowrap`}>
+                    <p className="text-base font-bold tabular-nums text-gray-950">{fmtTime(w.createdAt)}</p>
+                    <p className="text-sm font-medium text-muted">{fmtDate(w.createdAt)}</p>
                   </td>
-                  <td className={admin.td}>
-                    <p className="text-[15px] font-bold text-gray-950">
+                  <td className={`${admin.stackTd} col-span-2`}>
+                    <p className="text-base font-bold text-gray-950 [overflow-wrap:anywhere]">
                       {w.firstName} {w.lastName}{" "}
-                      <span className="font-semibold text-gray-700">({ordinal(w.visitNumber)} visit)</span>
+                      <span className="whitespace-nowrap text-sm font-medium text-muted">({ordinal(w.visitNumber)} visit)</span>
                     </p>
-                    {w.guestCode && <p className={`${admin.ref} mr-2`}>{w.guestCode}</p>}
-                    <button onClick={() => setHistoryFor(w)} className="mt-0.5 text-sm font-semibold text-[#4C01A0] underline underline-offset-2 hover:text-[#2D014F]">
-                      Visit history
-                    </button>
-                    <div className="mt-1 md:hidden">
-                      <p className={admin.phone}>{w.phone}</p>
-                      <p className={admin.email}>{w.email}</p>
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      {w.guestCode && <p className={`${admin.ref} !mt-0`}>{w.guestCode}</p>}
+                      <button onClick={() => setHistoryFor(w)} className={admin.link}>Visit history</button>
                     </div>
                   </td>
-                  <td className={`${admin.td} hidden md:table-cell`}>
+                  <td className={`${admin.stackTd} col-span-2`}>
                     <p className={admin.phone}>{w.phone}</p>
                     <p className={`${admin.email} mt-0.5`}>{w.email}</p>
                   </td>
-                  <td className={admin.td}>
-                    <p className={`font-bold ${w.customerType === "returning" ? "text-blue-800" : "text-green-800"}`}>
-                      {w.customerType === "returning" ? "Returning" : "New"}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-gray-900">
+                  <td className={`${admin.stackTd} col-start-2 row-start-1 text-right xl:text-left`}>
+                    {w.customerType === "returning"
+                      ? <p className="text-sm font-medium text-muted">Returning</p>
+                      : <p className="text-sm font-semibold text-gray-950">New</p>}
+                    <p className="mt-0.5 text-sm font-medium text-gray-950">
                       {w.visits} {w.visits === 1 ? "visit" : "visits"}{w.hasBooked ? " · has reserved" : ""}
                     </p>
                   </td>
-                  <td className={`${admin.td} whitespace-nowrap`}>
+                  <td className={`${admin.stackTd} col-span-2 ${w.reward === "none" && w.birthdayReward === "none" ? "hidden xl:table-cell" : ""}`}>
                     {w.reward === "unclaimed" ? (
-                      <button onClick={() => redeem(w)} disabled={redeeming === w._id} className={admin.btn}>
+                      <button onClick={() => redeem(w)} disabled={redeeming === w._id} className={`${admin.btnOutline} mt-1 xl:mt-0`}>
                         {redeeming === w._id ? "Redeeming…" : "Redeem welcome appetizer"}
                       </button>
                     ) : w.reward === "redeemed" ? (
-                      <span className="text-sm font-semibold text-gray-800">Welcome appetizer redeemed</span>
+                      <p className="text-sm font-medium text-muted">Welcome appetizer redeemed</p>
                     ) : w.reward === "none" && w.birthdayReward === "none" ? (
-                      <span className="text-gray-500">—</span>
+                      <span className="text-muted">—</span>
                     ) : null}
                     <WelcomeRewardNote status={w.reward} validUntil={w.rewardValidUntil} />
                     <BirthdayReward
@@ -327,13 +311,11 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
             )}
           </tbody>
         </table>
-        {historyFor && <VisitHistoryDialog walkIn={historyFor} onClose={() => setHistoryFor(null)} />}
-        {truncated && (
-          <p className="border-t border-gray-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-            Showing the most recent 5,000 check-ins. Narrow the date range to see older entries.
-          </p>
-        )}
-      </div>
+      )}
+      {historyFor && <VisitHistoryDialog walkIn={historyFor} onClose={closeHistory} />}
+      {truncated && (
+        <Notice tone="warn" className="mt-6">Showing the most recent 5,000 check-ins. Narrow the date range to see older entries.</Notice>
+      )}
     </>
   );
 }

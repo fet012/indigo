@@ -4,8 +4,8 @@ import { formatRewardDate, type WelcomeRewardStatus } from "@/lib/rewards";
 export default function WelcomeRewardNote({ status, validUntil }: { status: WelcomeRewardStatus; validUntil?: string }) {
   if (!validUntil) return null; // older cards have no expiry date
   if (status === "expired") {
-    return <p className="text-sm font-bold text-red-700">Welcome appetizer expired on {formatRewardDate(validUntil)}</p>;
+    return <p className="text-sm font-semibold text-red-800">Welcome appetizer expired on {formatRewardDate(validUntil)}</p>;
   }
   if (status !== "unclaimed") return null;
-  return <p className="mt-1 text-sm font-medium text-gray-900">Expires {formatRewardDate(validUntil)}</p>;
+  return <p className="mt-1 text-sm font-medium text-muted">Expires {formatRewardDate(validUntil)}</p>;
 }

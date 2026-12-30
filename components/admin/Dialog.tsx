@@ -3,6 +3,16 @@
 import { useEffect, useRef } from "react";
 import { admin } from "@/lib/adminUi";
 
+/** Title on the left, "Close" on the right. */
+export function DialogHeader({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <h2 id={id} className="min-w-0 text-xl font-bold leading-snug text-gray-950 [overflow-wrap:anywhere]">{title}</h2>
+      <button type="button" onClick={onClose} className={`${admin.link} -mt-2 shrink-0`}>Close</button>
+    </div>
+  );
+}
+
 export default function Dialog({ labelledBy, onClose, width = "max-w-xl", children }: {
   labelledBy: string;
   onClose: () => void;
@@ -11,6 +21,7 @@ export default function Dialog({ labelledBy, onClose, width = "max-w-xl", childr
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
+  const pressedOutside = useRef(false); // so dragging out of a field while selecting text doesn't close it
 
   useEffect(() => {
     const dialog = ref.current;
@@ -30,7 +41,8 @@ export default function Dialog({ labelledBy, onClose, width = "max-w-xl", childr
       ref={ref}
       aria-labelledby={labelledBy}
       onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+      onMouseDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={(e) => pressedOutside.current && e.target === e.currentTarget && e.currentTarget.close()}
       className={`${admin.dialog} ${admin.ringLight} ${width}`}
     >
       {/* The padding lives here, so a click on the dialog itself is always a click outside. */}
