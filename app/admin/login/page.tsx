@@ -30,7 +30,7 @@ export default function LoginPage() {
   return (
     <main className={`${admin.ringDark} flex min-h-dvh items-center justify-center bg-night px-6 py-10 font-admin`}>
       <form onSubmit={submit} className="w-full max-w-sm">
-        <Image src="/images/logo-white.svg" alt="Indigo by Fortys" width={76} height={171} priority />
+        <Image src="/images/logo-white.svg" alt="Indigo by Fortys" width={76} height={171} priority className="mx-auto" />
         <h1 className="mt-10 text-[2rem] font-bold leading-tight tracking-tight text-white">Staff sign-in</h1>
         <label htmlFor="login-email" className="mt-6 block text-sm font-semibold text-plaster">Email</label>
         <input id="login-email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} className={`${admin.input} mt-2 w-full`} required />

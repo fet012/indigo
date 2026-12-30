@@ -5,19 +5,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
 import { venueConfig } from "@/lib/venue.config";
+import EmptyState from "@/components/admin/EmptyState";
 import ExportDialog from "@/components/admin/ExportDialog";
+import { useFeedback } from "@/components/admin/Feedback";
 import GuestSearch from "@/components/admin/GuestSearch";
 import NewReservationDialog from "@/components/admin/NewReservationDialog";
+import Notice from "@/components/admin/Notice";
+import PageHeader from "@/components/admin/PageHeader";
 import SkeletonRows from "@/components/admin/SkeletonRows";
+import StatStrip from "@/components/admin/StatStrip";
 import BirthdayReward from "@/components/admin/BirthdayReward";
 
 const STATUSES = [
-  { value: "confirmed", label: "Confirmed", cls: "border-green-300 bg-green-50 text-green-900" },
-  { value: "seated", label: "Seated", cls: "border-blue-300 bg-blue-50 text-blue-900" },
-  { value: "completed", label: "Completed", cls: "border-gray-300 bg-gray-100 text-gray-950" },
-  { value: "no_show", label: "No show", cls: "border-amber-300 bg-amber-50 text-amber-900" },
-  { value: "cancelled", label: "Cancelled", cls: "border-red-300 bg-red-50 text-red-900" },
+  { value: "confirmed", label: "Confirmed", cls: "border-green-700 bg-green-50 text-green-900" },
+  { value: "seated", label: "Seated", cls: "border-blue-700 bg-blue-50 text-blue-900" },
+  { value: "completed", label: "Completed", cls: "border-gray-700 bg-gray-100 text-gray-950" },
+  { value: "no_show", label: "No show", cls: "border-amber-700 bg-amber-50 text-amber-900" },
+  { value: "cancelled", label: "Cancelled", cls: "border-red-700 bg-red-50 text-red-900" },
 ];
+// Guests who are done for the day: their names step back so the ones still to come stand out.
+const FINISHED = ["completed", "no_show", "cancelled"];
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -49,6 +56,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
   initialBookings: AdminBooking[] | null;
   onOpenWalkIns: (email: string) => void; // a guest with no reservations was picked in the search bar
 }) {
+  const { confirmAction, showError } = useFeedback();
   const cache = useRef(new Map<string, AdminBooking[]>(initialBookings ? [[today, initialBookings]] : []));
   const [date, setDate] = useState(today);
   const [bookings, setBookings] = useState<AdminBooking[] | null>(initialBookings);
@@ -151,10 +159,11 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
   async function toggleOnline() {
     if (!closure || toggling) return;
     const closing = !closure.closed;
-    const question = closing
-      ? `Stop online bookings for ${fmtDate(date)}?\n\nGuests will see "fully booked" for this date. Existing reservations are kept, and staff can still add reservations here.`
-      : `Reopen online bookings for ${fmtDate(date)}?\n\nGuests will be able to book again, up to the ${venueConfig.booking.dailyCapacity}-guest limit.`;
-    if (!window.confirm(question)) return;
+    const body = closing
+      ? `Guests will see "fully booked" for this date. Existing reservations are kept, and staff can still add reservations here.`
+      : `Guests will be able to book again, up to the ${venueConfig.booking.dailyCapacity}-guest limit.`;
+    const action = closing ? "Stop online bookings" : "Reopen online bookings";
+    if (!(await confirmAction({ title: `${action} for ${fmtDate(date)}?`, body, action, danger: closing }))) return;
     setToggling(true);
     try {
       const res = await fetch("/api/admin/closures", {
@@ -167,7 +176,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
       setClosure(await res.json());
       setNotice(closing ? `Online bookings stopped for ${fmtShortDate(date)}.` : `Online bookings reopened for ${fmtShortDate(date)}.`);
     } catch {
-      alert("Couldn't update online bookings. Please try again.");
+      showError("Couldn't update online bookings. Please try again.");
     } finally {
       setToggling(false);
     }
@@ -191,7 +200,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
       if (!res.ok) throw new Error();
     } catch {
       if (prev) setStatus(prev);
-      alert("Couldn't update the status. Please try again.");
+      showError("Couldn't update the status. Please try again.");
     }
   }
 
@@ -211,7 +220,9 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
   const capacity = venueConfig.booking.dailyCapacity;
   const capacityUsed = list.filter((b) => b.status === "confirmed" || b.status === "seated").reduce((sum, b) => sum + b.partySize, 0);
   const inSearch = !!searched;
+  const full = capacityUsed >= capacity;
   const rows = inSearch ? results ?? [] : list;
+  const waiting = inSearch ? results === null : !bookings;
 
   return (
     <>
@@ -229,179 +240,169 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
         onSearch={(text) => setSearched({ label: text, query: `q=${encodeURIComponent(text)}` })}
       />
 
-      {/* HEADER */}
-      <div className="mb-6 flex flex-col justify-between gap-4 2xl:flex-row 2xl:items-center">
-        <div>
-          <h1 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h1>
-          <p className={admin.sub}>
-            {inSearch
-              ? searching ? "Searching all dates…" : searchFailed ? "The search didn't go through." : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searched?.label}” across all dates`
-              : <>{fmtDate(date)}{loading && bookings && <span className="ml-2 font-medium text-gray-700">Updating…</span>}</>}
-          </p>
-        </div>
+      <PageHeader
+        title={inSearch ? "Search results" : "Reservations"}
+        sub={inSearch
+          ? searching ? "Searching all dates…" : searchFailed ? "The search didn't go through." : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searched?.label}” across all dates`
+          : <>{fmtDate(date)}{loading && bookings && <span className="ml-2">Updating…</span>}</>}
+        action={<button onClick={() => { setNotice(""); setShowNew(true); }} className={`${admin.btn} w-full sm:w-auto`}>New reservation</button>}
+      />
+
+      {/* Which day on the left; everything else for that day on the right. */}
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        {inSearch ? (
+          <button onClick={clearSearch} className={admin.btnOutline}>Clear search</button>
+        ) : (
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <button onClick={() => setDate(addDays(date, -1))} className={admin.btnIcon} aria-label="Previous day"><Arrow d="M15 19l-7-7 7-7" /></button>
+            <button onClick={() => setDate(today)} disabled={date === today} className={`${admin.btnOutline} !px-4`}>Today</button>
+            <button onClick={() => setDate(addDays(date, 1))} className={admin.btnIcon} aria-label="Next day"><Arrow d="M9 5l7 7-7 7" /></button>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={`${admin.input} min-w-0 flex-1 cursor-pointer sm:w-40 sm:flex-none`} aria-label="Pick a date" />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          {inSearch ? (
-            <button onClick={clearSearch} className={admin.btnOutline}>Clear search</button>
-          ) : (
-            <>
-              <button onClick={() => setDate(addDays(date, -1))} className={admin.btnOutline} aria-label="Previous day"><Arrow d="M15 19l-7-7 7-7" /></button>
-              <button onClick={() => setDate(today)} disabled={date === today} className={admin.btnOutline}>Today</button>
-              <button onClick={() => setDate(addDays(date, 1))} className={admin.btnOutline} aria-label="Next day"><Arrow d="M9 5l7 7-7 7" /></button>
-              <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2">
-                <span className="text-sm font-semibold text-gray-900">Date:</span>
-                <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="cursor-pointer border-none bg-transparent text-sm font-semibold text-gray-950 outline-none" aria-label="Pick a date" />
-              </div>
-              <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>
-            </>
-          )}
+          {!inSearch && <button onClick={() => setReloadKey((k) => k + 1)} className={admin.btnOutline}>Refresh</button>}
           <button onClick={() => setShowExport(true)} className={admin.btnOutline}>
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
             Export data
           </button>
           {!inSearch && (
-            <button
-              onClick={toggleOnline}
-              disabled={!closure || toggling}
-              className={
-                closure?.closed
-                  ? "inline-flex items-center justify-center gap-2 rounded-lg border border-green-700 bg-white px-3 py-2.5 text-sm font-semibold text-green-800 transition-colors hover:bg-green-50 disabled:opacity-50"
-                  : "inline-flex items-center justify-center gap-2 rounded-lg border border-red-700 bg-white px-3 py-2.5 text-sm font-semibold text-red-800 transition-colors hover:bg-red-50 disabled:opacity-50"
-              }
-            >
+            <button onClick={toggleOnline} disabled={!closure || toggling} className={closure?.closed ? admin.btnOutline : admin.btnDanger}>
               {toggling ? "Saving…" : closure?.closed ? "Reopen online bookings" : "Stop online bookings"}
             </button>
           )}
-          <button onClick={() => { setNotice(""); setShowNew(true); }} className={admin.btn}>+ New Reservation</button>
         </div>
       </div>
 
       {/* ONLINE BOOKING STATUS for the selected date */}
       {!inSearch && closure?.closed && (
-        <div role="status" className="mb-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+        <Notice tone="bad" className="mb-6">
           <p className="font-bold">Online bookings are stopped for this date.</p>
           <p className="mt-1 font-medium">
-            Guests see &ldquo;fully booked&rdquo; on the website. You can still add reservations with + New Reservation.
+            Guests see &ldquo;fully booked&rdquo; on the website. You can still add reservations with New reservation.
             {closure.closedBy && closure.closedAt && <> Stopped by {closure.closedBy}, {fmtClock(closure.closedAt)}.</>}
           </p>
-        </div>
+        </Notice>
       )}
-      {!inSearch && !closure?.closed && bookings && capacityUsed >= capacity && (
-        <div role="status" className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+      {!inSearch && !closure?.closed && bookings && full && (
+        <Notice tone="warn" className="mb-6">
           <p className="font-bold">Online bookings stopped automatically: {capacityUsed} of {capacity} guests booked.</p>
           <p className="mt-1 font-medium">
             They reopen by themselves if a booking is cancelled. To keep them closed anyway, use Stop online bookings.
           </p>
-        </div>
+        </Notice>
       )}
 
-      {notice && <p role="status" key={notice} className="motion-safe:animate-fade-up mb-6 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-900">{notice}</p>}
+      {notice && <Notice key={notice} tone="good" className="mb-6 motion-safe:animate-fade-up">{notice}</Notice>}
       {showExport && <ExportDialog onClose={closeExport} />}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
 
-      {/* STATS */}
       {!inSearch && (
-        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {[
-            { label: "Total Bookings", value: active.length },
-            { label: "Expected Covers", value: covers },
-            { label: `Seats Left (of ${capacity})`, value: closure?.closed ? "Stopped" : capacityUsed >= capacity ? "Full" : capacity - capacityUsed },
-            { label: "Cancelled", value: list.length - active.length },
-          ].map((st) => (
-            <div key={st.label} className={`${admin.card} p-4 md:p-5`}>
-              <p className={admin.statLabel}>{st.label}</p>
-              <p className={admin.statValue}>{bookings ? st.value : "–"}</p>
-            </div>
-          ))}
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Total bookings", value: bookings ? active.length : "–" },
+            { label: "Expected covers", value: bookings ? covers : "–" },
+            {
+              label: "Seats left",
+              value: !bookings ? "–" : closure?.closed ? "Stopped" : full ? "Full" : capacity - capacityUsed,
+              suffix: bookings && !closure?.closed && !full ? `of ${capacity}` : undefined,
+              // How much of the online limit is taken. The number above says the same, so it's hidden from screen readers.
+              extra: (
+                <span aria-hidden className="mt-3 block h-1.5 max-w-[160px] overflow-hidden rounded-full bg-desk-line">
+                  <span className="block h-full rounded-full bg-indigo-500 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${bookings ? Math.min(100, (capacityUsed / capacity) * 100) : 0}%` }} />
+                </span>
+              ),
+            },
+            { label: "Cancelled", value: bookings ? list.length - active.length : "–" },
+          ]}
+        />
       )}
 
-      {/* TABLE */}
-      <div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className={admin.thead}>
-                <th className={admin.th}>{inSearch ? "Date / Time" : "Time"}</th>
-                <th className={admin.th}>Guest</th>
-                <th className={`${admin.th} hidden md:table-cell`}>Contact</th>
-                <th className={`${admin.th} hidden lg:table-cell`}>Notes</th>
-                <th className={admin.th}>Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 text-sm">
-              {inSearch && searching && results === null ? (
-                <SkeletonRows cols={5} label="Searching…" />
-              ) : !inSearch && error && !bookings ? (
-                <tr><td colSpan={5} className="p-8 text-center font-semibold text-red-700">{error}</td></tr>
-              ) : !inSearch && !bookings ? (
-                <SkeletonRows cols={5} label="Loading reservations…" />
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={5} className="p-8 text-center font-semibold text-gray-900">
-                  {inSearch ? (searchFailed ? "Search isn't working right now. Check your connection and try again." : "No reservations match that name, phone, email or reference.") : "No reservations found for this date."}
-                </td></tr>
-              ) : (
-                rows.map((b) => (
-                  <tr key={b._id} className={`transition-colors hover:bg-gray-50 ${b.status === "cancelled" ? "bg-gray-50" : ""}`}>
-                    <td className={`${admin.td} whitespace-nowrap`}>
-                      <p className="text-[15px] font-bold text-gray-950">{fmtTime(b.time)}</p>
+      {/* LIST: a table from 1280px, stacked blocks below it */}
+      {!inSearch && error && !bookings ? (
+        <Notice tone="bad" role="alert">{error}</Notice>
+      ) : inSearch && searchFailed ? (
+        <Notice tone="bad" role="alert">Search isn&apos;t working right now. Check your connection and try again.</Notice>
+      ) : !waiting && rows.length === 0 ? (
+        inSearch
+          ? <EmptyState title="No reservations match that name, phone, email or reference.">Check the spelling, or try the guest&apos;s phone number.</EmptyState>
+          : <EmptyState title="No reservations found for this date.">New bookings for this day will be listed here by time.</EmptyState>
+      ) : (
+        <table className={admin.stackTable}>
+          <thead className={admin.stackHead}>
+            <tr className={admin.thead}>
+              <th className={admin.th}>{inSearch ? "Date / time" : "Time"}</th>
+              <th className={admin.th}>Guest</th>
+              <th className={admin.th}>Contact</th>
+              <th className={admin.th}>Notes</th>
+              <th className={admin.th}>Status</th>
+            </tr>
+          </thead>
+          <tbody className={admin.stackBody}>
+            {waiting ? (
+              <SkeletonRows cols={5} label={inSearch ? "Searching…" : "Loading reservations…"} />
+            ) : (
+              rows.map((b) => {
+                const notes = [b.dietary?.join(", "), b.specialRequests].filter(Boolean).join(" · ");
+                return (
+                  <tr key={b._id} className={admin.stackRow}>
+                    <td className={`${admin.stackTd} col-start-1 row-start-1 whitespace-nowrap`}>
+                      <p className="text-base font-bold tabular-nums text-gray-950">{fmtTime(b.time)}</p>
                       {inSearch && (
-                        <button onClick={() => { clearSearch(); setDate(b.date); }} className="mt-0.5 text-xs font-semibold text-[#4C01A0] underline underline-offset-2">
-                          {fmtShortDate(b.date)}
-                        </button>
+                        <button onClick={() => { clearSearch(); setDate(b.date); }} className={admin.link}>{fmtShortDate(b.date)}</button>
                       )}
                     </td>
-                    <td className={admin.td}>
-                      <p className={`text-[15px] font-bold text-gray-950 ${b.status === "cancelled" ? "line-through" : ""}`}>
-                        {[b.guest.title, b.guest.firstName, b.guest.lastName].filter(Boolean).join(" ")}
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-gray-900">
-                        {b.partySize} {b.partySize === 1 ? "Guest" : "Guests"}{b.occasion ? ` · ${b.occasion}` : ""}
-                      </p>
-                      {/* On small screens the Contact column is hidden: show the details here instead. */}
-                      <div className="mt-1 md:hidden">
-                        <p className={admin.phone}>{b.guest.phone}</p>
-                        <p className={admin.email}>{b.guest.email}</p>
-                        <p className={admin.ref}>{b.reference}</p>
+                    {/* Below 1280px this cell dissolves, so the reward button can sit last in the block. */}
+                    <td className={`${admin.stackTd} contents xl:table-cell`}>
+                      <div className="col-span-2 min-w-0">
+                        <p className={`text-base font-bold [overflow-wrap:anywhere] ${FINISHED.includes(b.status) ? "text-muted" : "text-gray-950"} ${b.status === "cancelled" ? "line-through" : ""}`}>
+                          {[b.guest.title, b.guest.firstName, b.guest.lastName].filter(Boolean).join(" ")}
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-gray-950">
+                          {b.partySize} {b.partySize === 1 ? "guest" : "guests"}{b.occasion ? ` · ${b.occasion}` : ""}
+                        </p>
                       </div>
-                      <BirthdayReward
-                        guestId={b.guest._id}
-                        name={`${b.guest.firstName} ${b.guest.lastName}`.trim()}
-                        status={b.guest.birthdayReward}
-                        onRedeemed={markBirthdayRedeemed}
-                      />
+                      <div className="order-last col-span-2 empty:hidden">
+                        <BirthdayReward
+                          guestId={b.guest._id}
+                          name={`${b.guest.firstName} ${b.guest.lastName}`.trim()}
+                          status={b.guest.birthdayReward}
+                          onRedeemed={markBirthdayRedeemed}
+                        />
+                      </div>
                     </td>
-                    <td className={`${admin.td} hidden md:table-cell`}>
+                    <td className={`${admin.stackTd} col-span-2`}>
                       <p className={admin.phone}>{b.guest.phone}</p>
                       <p className={`${admin.email} mt-0.5`}>{b.guest.email}</p>
                       <p className={admin.ref}>{b.reference}</p>
                     </td>
-                    <td className={`${admin.td} hidden max-w-[260px] lg:table-cell`}>
-                      {b.specialRequests || b.dietary ? (
-                        <p className="inline-block rounded bg-[#F1EAFA] px-2 py-1 text-sm font-semibold text-[#2D014F]">
-                          {[b.dietary?.join(", "), b.specialRequests].filter(Boolean).join(" · ")}
-                        </p>
-                      ) : (
-                        <span className="text-gray-600">—</span>
-                      )}
+                    {/* Allergies and requests: shown at every screen size. */}
+                    <td className={`${admin.stackTd} col-span-2 xl:min-w-[172px] xl:max-w-[260px] ${notes ? "" : "hidden xl:table-cell"}`}>
+                      {notes ? <p className={`${admin.note} break-words`}>{notes}</p> : <span className="text-muted">—</span>}
                     </td>
-                    <td className={admin.td}>
-                      <select
-                        value={b.status}
-                        onChange={(e) => updateStatus(b._id, e.target.value)}
-                        className={`min-h-[40px] w-[6.75rem] cursor-pointer rounded-lg border px-1.5 md:w-auto md:px-2 text-sm font-bold outline-none transition-colors duration-200 focus:ring-2 focus:ring-[#4C01A0] ${STATUSES.find((st) => st.value === b.status)?.cls ?? ""}`}
-                        aria-label={`Status for ${b.guest.firstName} ${b.guest.lastName}`}
-                      >
-                        {STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
-                      </select>
+                    <td className={`${admin.stackTd} col-start-2 row-start-1`}>
+                      <span className="relative inline-block">
+                        <select
+                          value={b.status}
+                          onChange={(e) => updateStatus(b._id, e.target.value)}
+                          className={`h-11 cursor-pointer appearance-none rounded-full border pl-4 pr-9 text-base font-semibold outline-none transition-colors duration-200 md:text-sm ${STATUSES.find((st) => st.value === b.status)?.cls ?? ""}`}
+                          aria-label={`Status for ${b.guest.firstName} ${b.guest.lastName}`}
+                        >
+                          {STATUSES.map((st) => <option key={st.value} value={st.value} className="bg-white text-gray-950">{st.label}</option>)}
+                        </select>
+                        <svg className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-950" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </span>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {!inSearch && error && bookings && <p className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      )}
+      {!inSearch && error && bookings && <Notice tone="bad" role="alert" className="mt-4">{error}</Notice>}
     </>
   );
 }

@@ -20,6 +20,14 @@ export const admin = {
   tbody: "divide-y divide-desk-line text-sm",
   row: "transition-colors hover:bg-desk-hover",
 
+  // Lists that are a table from 1280px and stacked blocks below it, so nothing is cut off on phones.
+  // Put `stackTable` on <table>, `stackHead` on <thead>, and so on; each cell says where it sits in the block.
+  stackTable: "block w-full text-left xl:table",
+  stackHead: "hidden xl:table-header-group",
+  stackBody: "block divide-y divide-desk-line border-t border-desk-line text-sm xl:table-row-group xl:border-t-0",
+  stackRow: "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-5 transition-colors xl:table-row xl:hover:bg-desk-hover",
+  stackTd: "p-0 xl:px-3 xl:py-4 xl:align-top xl:first:pl-0 xl:last:pr-0",
+
   btn: `${button} bg-indigo-500 text-white hover:bg-indigo-900`,
   btnOutline: `${button} border border-desk-field bg-white text-gray-950 hover:border-indigo-500 hover:text-indigo-500`,
   btnDanger: `${button} border border-red-700 bg-white text-red-800 hover:bg-red-50`,

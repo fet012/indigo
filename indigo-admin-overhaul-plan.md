@@ -457,7 +457,8 @@ Then confirm by hand, on test data and never on real guests:
 - Phone menu: three visible tabs.
 - Logo: all white, straight on the dark background with no tile (`public/images/logo-white.svg`; `logo-white-mark.svg` drops the small "By Fortys" line for the phone header).
 - Theme: white pages, dark sidebar.
-- Phone lists: each guest is a stacked block with everything visible (name, phone, notes, status, buttons). No sideways swiping. Desktop keeps the tables.
+- Phone lists: each guest is a stacked block with everything visible (name, phone, notes, status, buttons). No sideways swiping. Desktop keeps the tables. The switch is at 1280px, not 1024px: beside the sidebar, five columns only fit from there (`stack…` classes in `lib/adminUi.ts`).
+- Sign-in page: logo centred above the form.
 
 The original questions:
 
