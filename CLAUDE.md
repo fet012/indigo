@@ -100,6 +100,8 @@
   (dietary notes can be allergies: never hide them on phones). Phones show the three tabs in a dark header, no slide-out menu.
 - Shared parts in `components/admin/`: `Dialog` (every window), `Feedback` (`useFeedback()`: `confirmAction`, `showError`; never use the browser's
   `confirm()` / `alert()`), `PageHeader`, `StatStrip`, `Notice`, `EmptyState`, `SkeletonRows`.
+- Dashboard requests go through `staffFetch()` (`lib/staffFetch.ts`), never plain `fetch`: an expired login (401) opens the sign-in page. The exception
+  is saving a New reservation, which shows a message instead so what was typed isn't lost.
 - White logos: `public/images/logo-white.svg`, and `logo-white-mark.svg` without "By Fortys" for the phone header.
 - Top search bar (`components/admin/GuestSearch.tsx`): suggestions from 2 letters by name, phone, email, reference or Guest ID
   (accents ignored); rules in `lib/guestSearch.ts`, `GET /api/admin/suggest?q=` → `suggestGuests()`. Picking a guest shows their

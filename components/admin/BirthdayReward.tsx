@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useFeedback } from "@/components/admin/Feedback";
 import { admin } from "@/lib/adminUi";
+import { staffFetch } from "@/lib/staffFetch";
 import type { RewardStatus } from "@/lib/rewards";
 
 export default function BirthdayReward({
@@ -33,7 +34,7 @@ export default function BirthdayReward({
     if (!(await confirmAction({ title: `Redeem the birthday treat for ${name}?`, body: "This can only be done once.", action: "Redeem" }))) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/admin/guests/${guestId}/birthday-reward`, { method: "PATCH" });
+      const res = await staffFetch(`/api/admin/guests/${guestId}/birthday-reward`, { method: "PATCH" });
       const data = await res.json().catch(() => ({}));
       // 409 = already redeemed (e.g. by another staff member): show it as redeemed too.
       if (res.ok || res.status === 409) onRedeemed(guestId);

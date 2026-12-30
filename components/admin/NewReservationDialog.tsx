@@ -37,7 +37,7 @@ export default function NewReservationDialog({
   });
   const [booked, setBooked] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<React.ReactNode>("");
   const firstField = useRef<HTMLInputElement>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
 
@@ -80,6 +80,11 @@ export default function NewReservationDialog({
           },
         }),
       });
+      if (res.status === 401) {
+        // Stay here instead of opening the sign-in page: that would lose everything typed.
+        setError(<>Your login has expired. <a href="/admin/login" target="_blank" className="underline underline-offset-4">Sign in in a new tab</a>, then come back and save again.</>);
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data.message || "Couldn't save the reservation."); return; }
       onCreated(data.date, data.reference);

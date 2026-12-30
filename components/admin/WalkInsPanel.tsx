@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RANGE_KEYS, RANGE_LABELS, type RangeKey } from "@/lib/dateRange";
 import { admin } from "@/lib/adminUi";
+import { staffFetch } from "@/lib/staffFetch";
 import { downloadExport } from "@/lib/download";
 import Dialog, { DialogHeader } from "@/components/admin/Dialog";
 import EmptyState from "@/components/admin/EmptyState";
@@ -62,7 +63,7 @@ function VisitHistoryDialog({ walkIn, onClose }: { walkIn: WalkInRow; onClose: (
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`/api/admin/walkins/${walkIn._id}/visits`)
+    staffFetch(`/api/admin/walkins/${walkIn._id}/visits`)
       .then(async (res) => {
         if (!res.ok) throw new Error();
         setVisits((await res.json()).visits || []);
@@ -147,7 +148,7 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
     if (!ok) return;
     setRedeeming(w._id);
     try {
-      const res = await fetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
+      const res = await staffFetch(`/api/admin/walkins/${w._id}/redeem`, { method: "PATCH" });
       const data = await res.json().catch(() => ({}));
       if (res.ok || res.status === 409) {
         const reward: WelcomeRewardStatus = data.reward === "expired" ? "expired" : "redeemed";
@@ -173,7 +174,7 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
     let cancelled = false;
     setLoading(true);
     setError("");
-    fetch(`/api/admin/walkins?${params}`)
+    staffFetch(`/api/admin/walkins?${params}`)
       .then(async (res) => {
         if (!res.ok) throw new Error();
         const data = await res.json();

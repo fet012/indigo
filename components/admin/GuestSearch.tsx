@@ -4,6 +4,7 @@
 // GET /api/admin/suggest. Arrow keys + Enter pick one; Enter alone searches for the typed text.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { admin } from "@/lib/adminUi";
+import { staffFetch } from "@/lib/staffFetch";
 import type { AdminBooking } from "@/lib/adminBookings";
 import { MAX_SUGGESTIONS, MIN_SEARCH, matchesSearch, searchPatterns, type GuestSuggestion } from "@/lib/guestSearch";
 
@@ -43,11 +44,8 @@ export default function GuestSearch({ value, onChange, today, loaded, onPick, on
     if (!open || !enough) return;
     const ctrl = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/admin/suggest?q=${encodeURIComponent(q)}`, { signal: ctrl.signal, cache: "no-store" })
-        .then((r) => {
-          if (r.status === 401) window.location.href = "/admin/login";
-          return r.ok ? r.json() : Promise.reject();
-        })
+      staffFetch(`/api/admin/suggest?q=${encodeURIComponent(q)}`, { signal: ctrl.signal, cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((d) => setRemote({ q, list: d.suggestions }))
         .catch(() => { if (!ctrl.signal.aborted) setRemote({ q, list: [], failed: true }); });
     }, 150);

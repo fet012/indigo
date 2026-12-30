@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminBooking } from "@/lib/adminBookings";
 import { admin } from "@/lib/adminUi";
+import { staffFetch } from "@/lib/staffFetch";
 import { venueConfig } from "@/lib/venue.config";
 import EmptyState from "@/components/admin/EmptyState";
 import ExportDialog from "@/components/admin/ExportDialog";
@@ -83,7 +84,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
     if (!searched) { setSearching(false); return; }
     const ctrl = new AbortController();
     setSearching(true);
-    fetch(`/api/admin/bookings?${searched.query}`, { signal: ctrl.signal, cache: "no-store" })
+    staffFetch(`/api/admin/bookings?${searched.query}`, { signal: ctrl.signal, cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => setResults(d.bookings || []))
       .catch(() => { if (!ctrl.signal.aborted) setSearchFailed(true); })
@@ -101,11 +102,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
   }
 
   const fetchDay = useCallback(async (d: string, signal?: AbortSignal) => {
-    const res = await fetch(`/api/admin/bookings?date=${d}`, { signal, cache: "no-store" });
-    if (res.status === 401) {
-      window.location.href = "/admin/login";
-      throw new Error("unauthorized");
-    }
+    const res = await staffFetch(`/api/admin/bookings?date=${d}`, { signal, cache: "no-store" });
     if (!res.ok) throw new Error("failed");
     const list: AdminBooking[] = (await res.json()).bookings || [];
     cache.current.set(d, list);
@@ -149,7 +146,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
   useEffect(() => {
     const ctrl = new AbortController();
     setClosure(null);
-    fetch(`/api/admin/closures?date=${date}`, { signal: ctrl.signal, cache: "no-store" })
+    staffFetch(`/api/admin/closures?date=${date}`, { signal: ctrl.signal, cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setClosure(d))
       .catch(() => {});
@@ -166,12 +163,11 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
     if (!(await confirmAction({ title: `${action} for ${fmtDate(date)}?`, body, action, danger: closing }))) return;
     setToggling(true);
     try {
-      const res = await fetch("/api/admin/closures", {
+      const res = await staffFetch("/api/admin/closures", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date, closed: closing }),
       });
-      if (res.status === 401) { window.location.href = "/admin/login"; return; }
       if (!res.ok) throw new Error();
       setClosure(await res.json());
       setNotice(closing ? `Online bookings stopped for ${fmtShortDate(date)}.` : `Online bookings reopened for ${fmtShortDate(date)}.`);
@@ -192,7 +188,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
     };
     setStatus(status);
     try {
-      const res = await fetch(`/api/admin/bookings/${id}`, {
+      const res = await staffFetch(`/api/admin/bookings/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),

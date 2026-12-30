@@ -7,6 +7,8 @@ import Notice from "@/components/admin/Notice";
 import PageHeader from "@/components/admin/PageHeader";
 import SkeletonRows from "@/components/admin/SkeletonRows";
 import { admin } from "@/lib/adminUi";
+import { downloadExport } from "@/lib/download";
+import { staffFetch } from "@/lib/staffFetch";
 
 type Signup = { _id: string; firstName: string; phone: string; email: string; marketingOptIn: boolean; createdAt: string };
 
@@ -22,12 +24,20 @@ export default function WifiPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  async function exportCsv() {
+    setExporting(true);
+    setExportError("");
+    setExportError((await downloadExport(`/api/admin/wifi?q=${encodeURIComponent(q)}&format=csv`)) ?? "");
+    setExporting(false);
+  }
+
   const load = useCallback(async (query: string) => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/admin/wifi?q=${encodeURIComponent(query)}`, { cache: "no-store" });
-      if (res.status === 401) { window.location.href = "/admin/login"; return; }
+      const res = await staffFetch(`/api/admin/wifi?q=${encodeURIComponent(query)}`, { cache: "no-store" });
       if (!res.ok) throw new Error();
       setRows((await res.json()).signups);
     } catch {
@@ -47,8 +57,9 @@ export default function WifiPanel() {
       <PageHeader
         title="Wi-Fi"
         sub="Guests who signed up for Wi-Fi from the QR links page. Not counted as visits."
-        action={<a href={`/api/admin/wifi?q=${encodeURIComponent(q)}&format=csv`} className={`${admin.btnOutline} w-full sm:w-auto`}>Export CSV</a>}
+        action={<button onClick={exportCsv} disabled={exporting} className={`${admin.btnOutline} w-full sm:w-auto`}>{exporting ? "Preparing…" : "Export CSV"}</button>}
       />
+      {exportError && <Notice tone="bad" role="alert" className="mb-6">{exportError}</Notice>}
 
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or phone"
         aria-label="Search Wi-Fi sign-ups" className={`${admin.input} mb-8 w-full sm:w-80`} />

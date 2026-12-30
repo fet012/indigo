@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useFeedback } from "@/components/admin/Feedback";
 import Notice from "@/components/admin/Notice";
 import { admin } from "@/lib/adminUi";
+import { staffFetch } from "@/lib/staffFetch";
 import { formatGuestCode } from "@/lib/guestCode";
 import type { RewardStatus, WelcomeRewardStatus } from "@/lib/rewards";
 import WelcomeRewardNote from "@/components/admin/WelcomeRewardNote";
@@ -35,8 +36,7 @@ export default function RewardLookup({ onRedeemed }: { onRedeemed: (guestId: str
     setError("");
     setFound(null);
     try {
-      const res = await fetch(`/api/admin/rewards?code=${encodeURIComponent(code)}`, { cache: "no-store" });
-      if (res.status === 401) { window.location.href = "/admin/login"; return; }
+      const res = await staffFetch(`/api/admin/rewards?code=${encodeURIComponent(code)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (res.ok) setFound(data);
       else setError(data.message || "Something went wrong. Please try again.");
@@ -59,7 +59,7 @@ export default function RewardLookup({ onRedeemed }: { onRedeemed: (guestId: str
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`/api/admin/walkins/${found.walkInId}/redeem`, { method: "PATCH" });
+      const res = await staffFetch(`/api/admin/walkins/${found.walkInId}/redeem`, { method: "PATCH" });
       const data = await res.json().catch(() => ({}));
       // 409 = expired, or already redeemed (e.g. by another staff member): show that status.
       if (data.reward === "expired") setFound({ ...found, reward: "expired" });
