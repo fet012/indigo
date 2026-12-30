@@ -40,7 +40,7 @@ export default function WifiPanel() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className={admin.h2}>Wi-Fi</h2>
+          <h1 className={admin.h2}>Wi-Fi</h1>
           <p className={admin.sub}>Guests who signed up for Wi-Fi from the QR links page. Not counted as visits.</p>
         </div>
         <a href={`/api/admin/wifi?q=${encodeURIComponent(q)}&format=csv`} className={admin.btn}>Export CSV</a>
@@ -51,7 +51,7 @@ export default function WifiPanel() {
 
       {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
 
-      <div className={`${admin.card} overflow-x-auto`}>
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className={admin.thead}>

@@ -32,6 +32,13 @@ const config: Config = {
         plaster: "#EFE6D8",
         brass: { 300: "#E8BF84", 500: "#D39A55" },
         vein: "#B9AFC6",
+        // Staff dashboard only.
+        desk: {
+          line: "#E4DFEA", // dividers
+          field: "#857C91", // input and button borders, 4.0:1 on white
+          tint: "#F1EAFA", // selected rows, guest notes
+          hover: "#FAF8FC", // table row hover
+        },
       },
       fontFamily: {
         // Variables set by next/font in app/layout.tsx.

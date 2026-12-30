@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import Notice from "@/components/admin/Notice";
+import { admin } from "@/lib/adminUi";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,17 +28,17 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-night p-4 font-admin">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-surface p-7 sm:p-8 motion-safe:animate-fade-up">
-        <h1 className="text-2xl font-bold text-indigo-950">Staff Login</h1>
-        <p className="mb-6 mt-1 text-sm font-medium text-gray-700">Indigo by Fortys</p>
-        {error && <div role="alert" className="motion-safe:animate-fade-in mb-4 rounded-input bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
-        <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-gray-950">Email</label>
-        <input id="login-email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} className="mb-4 w-full rounded-lg border border-gray-400 p-3 font-medium text-gray-950 outline-none transition-shadow focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25" required />
-        <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-gray-950">Password</label>
-        <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="mb-6 w-full rounded-lg border border-gray-400 p-3 font-medium text-gray-950 outline-none transition-shadow focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25" required />
-        <button disabled={loading} className="min-h-[48px] w-full rounded-lg bg-indigo-500 font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-indigo-900 active:scale-[0.98] disabled:opacity-60">
-          {loading ? "Signing in…" : "Sign In"}
+    <main className={`${admin.ringDark} flex min-h-dvh items-center justify-center bg-night px-6 py-10 font-admin`}>
+      <form onSubmit={submit} className="w-full max-w-sm">
+        <Image src="/images/logo-white.svg" alt="Indigo by Fortys" width={76} height={171} priority />
+        <h1 className="mt-10 text-[2rem] font-bold leading-tight tracking-tight text-white">Staff sign-in</h1>
+        <label htmlFor="login-email" className="mt-6 block text-sm font-semibold text-plaster">Email</label>
+        <input id="login-email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} className={`${admin.input} mt-2 w-full`} required />
+        <label htmlFor="login-password" className="mt-5 block text-sm font-semibold text-plaster">Password</label>
+        <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={`${admin.input} mt-2 w-full`} required />
+        {error && <Notice tone="bad" role="alert" className="mt-5">{error}</Notice>}
+        <button disabled={loading} className={`${admin.btnOnDark} mt-7 w-full`}>
+          {loading ? "Signing in…" : "Sign in"}
         </button>
       </form>
     </main>

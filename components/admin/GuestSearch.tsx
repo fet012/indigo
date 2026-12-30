@@ -122,7 +122,7 @@ export default function GuestSearch({ value, onChange, today, loaded, onPick, on
         onKeyDown={onKeyDown}
         placeholder="Search by name, phone, email or reference"
         aria-label="Search guests by name, phone, email or reference"
-        className={`${admin.input} w-full py-3.5 pl-12 text-base`}
+        className={`${admin.input} w-full pl-12`}
       />
       {show && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-gray-300 bg-white shadow-lg">
@@ -136,7 +136,7 @@ export default function GuestSearch({ value, onChange, today, loaded, onPick, on
                 onMouseDown={(e) => e.preventDefault()} // keep focus, so the list is still open for the click
                 onClick={() => pick(s)}
                 onMouseMove={() => setActive(i)} // not onMouseEnter: a resting mouse must not choose what Enter opens
-                className={`flex cursor-pointer flex-col gap-x-4 border-b border-gray-200 px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between ${i === active ? "bg-[#F1EAFA]" : ""}`}
+                className={`flex cursor-pointer flex-col gap-x-4 border-b border-gray-200 px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between ${i === active ? "bg-desk-tint" : ""}`}
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-bold text-gray-950">{s.name}</span>

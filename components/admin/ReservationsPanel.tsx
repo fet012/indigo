@@ -232,7 +232,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
       {/* HEADER */}
       <div className="mb-6 flex flex-col justify-between gap-4 2xl:flex-row 2xl:items-center">
         <div>
-          <h2 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h2>
+          <h1 className={admin.h2}>{inSearch ? "Search results" : "Reservations"}</h1>
           <p className={admin.sub}>
             {inSearch
               ? searching ? "Searching all dates…" : searchFailed ? "The search didn't go through." : `${rows.length}${rows.length === 50 ? "+" : ""} ${rows.length === 1 ? "match" : "matches"} for “${searched?.label}” across all dates`
@@ -316,7 +316,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
       )}
 
       {/* TABLE */}
-      <div className={`${admin.card} overflow-hidden`}>
+      <div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>

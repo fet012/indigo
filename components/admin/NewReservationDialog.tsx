@@ -152,7 +152,7 @@ export default function NewReservationDialog({
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="nr-notes" className={label}>Notes / special requests (optional)</label>
-            <textarea id="nr-notes" rows={3} maxLength={500} value={f.specialRequests} onChange={(e) => set("specialRequests", e.target.value)} className={`${admin.input} mt-1 w-full`} />
+            <textarea id="nr-notes" rows={3} maxLength={500} value={f.specialRequests} onChange={(e) => set("specialRequests", e.target.value)} className={`${admin.textarea} mt-1 w-full`} />
           </div>
         </div>
 

@@ -203,7 +203,7 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
     <>
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h2 className={admin.h2}>Walk-ins</h2>
+          <h1 className={admin.h2}>Walk-ins</h1>
           <p className={admin.sub}>Guests who checked in with the QR code.</p>
         </div>
         <button onClick={exportExcel} disabled={exporting} className={admin.btn}>
@@ -253,7 +253,7 @@ export default function WalkInsPanel({ initialSearch = "" }: { initialSearch?: s
         ))}
       </div>
 
-      <div className={`${admin.card} overflow-x-auto`}>
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className={admin.thead}>

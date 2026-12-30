@@ -452,7 +452,14 @@ Then confirm by hand, on test data and never on real guests:
 
 ## 9. Decisions for the owner
 
-Each has a default, so work can start without an answer.
+**Answered by the owner on 30 December 2026.** These win over sections 3 and 6 where they differ:
+
+- Phone menu: three visible tabs.
+- Logo: all white, straight on the dark background with no tile (`public/images/logo-white.svg`; `logo-white-mark.svg` drops the small "By Fortys" line for the phone header).
+- Theme: white pages, dark sidebar.
+- Phone lists: each guest is a stacked block with everything visible (name, phone, notes, status, buttons). No sideways swiping. Desktop keeps the tables.
+
+The original questions:
 
 1. **Phone menu.** Default: three visible tabs, like Crobar. The alternative is to keep the slide-out menu. The top tabs reverted in December were on desktop, where the sidebar stays.
 2. **Logo.** Default: the current logo on a white tile. An all-white version would look cleaner on the dark sidebar, if the designer can supply one.
