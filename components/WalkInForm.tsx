@@ -9,6 +9,7 @@ import { forgetDevice, isKnownDevice, postReturningCheckIn, saveWalkinToken } fr
 import { hoursSummary } from "@/lib/hours";
 import { formatRewardDate, type WelcomeRewardStatus } from "@/lib/rewards";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
+import { FAKE_EMAIL_MESSAGE, isFakeEmail } from "@/lib/fakeEmail";
 import ArchCheck from "@/components/site/ArchCheck";
 import { cardCls, headingCls, labelCls, fieldCls, btnPrimary, btnText, errorTextCls } from "@/lib/ui";
 
@@ -33,7 +34,8 @@ function validate(f: Fields) {
   if (!f.firstName.trim()) e.firstName = "Enter your first name.";
   if (!f.lastName.trim()) e.lastName = "Enter your last name.";
   if (!normalizePhone(f.phoneCountry, f.phone)) e.phone = "Enter a valid phone number, e.g. 0803 123 4567.";
-  if (!EMAIL_RE.test(f.email.trim())) e.email = "Enter a valid email address, e.g. name@example.com.";
+  if (!EMAIL_RE.test(f.email.trim())) e.email = "Enter your full email address, including the @ part.";
+  else if (isFakeEmail(f.email)) e.email = FAKE_EMAIL_MESSAGE.walkin;
   if (!f.consent) e.consent = "Please accept the privacy policy to continue.";
   return e;
 }
@@ -250,7 +252,7 @@ export default function WalkInForm({ venue, open }: { venue: "indigo"; open: boo
           </div>
 
           <div className="sm:col-span-2">
-            <Field id="email" label="Email address *" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com"
+            <Field id="email" label="Email address *" type="email" inputMode="email" autoComplete="email" placeholder="Enter your own email"
               value={fields.email} onChange={(v) => set("email", v)} error={err("email")} />
           </div>
 

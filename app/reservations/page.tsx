@@ -9,6 +9,7 @@ import { venueConfig } from "@/lib/venue.config";
 import { isClosedDay } from "@/lib/hours";
 import { formatBirthday, toBirthday } from "@/lib/birthday";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
+import { FAKE_EMAIL_MESSAGE, isFakeEmail } from "@/lib/fakeEmail";
 import { labelCls, fieldCls, selectCls, btnPrimary, btnSecondary, btnText, errorTextCls } from "@/components/reservations/ui";
 import { addToCalendarHref } from "@/lib/calendar";
 
@@ -66,7 +67,8 @@ function validateGuest(g: Guest): GuestErrors {
   if (!g.firstName.trim()) e.firstName = "Enter your first name.";
   if (!g.lastName.trim()) e.lastName = "Enter your last name.";
   if (!normalizePhone(g.phoneCountry, g.phone)) e.phone = "Enter a valid phone number, e.g. 0803 123 4567.";
-  if (!EMAIL_RE.test(g.email.trim())) e.email = "Enter a valid email address, e.g. name@example.com.";
+  if (!EMAIL_RE.test(g.email.trim())) e.email = "Enter your full email address, including the @ part.";
+  else if (isFakeEmail(g.email)) e.email = FAKE_EMAIL_MESSAGE.booking;
   if (g.occasion === "Other" && !g.occasionOther.trim()) e.occasionOther = "Tell us the occasion, or pick one above.";
   return e;
 }
@@ -399,7 +401,7 @@ export default function BookingPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <TextField id="email" label="Email address *" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com"
+                <TextField id="email" label="Email address *" type="email" inputMode="email" autoComplete="email" placeholder="Enter your own email"
                   value={guest.email} onChange={(v) => setG("email", v)} error={guestErrors.email}
                   help="Your confirmation and booking link are sent here." />
               </div>

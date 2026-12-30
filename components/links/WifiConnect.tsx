@@ -10,6 +10,7 @@ import PhoneInput from "@/components/PhoneInput";
 import { WifiIcon } from "@/components/links/icons";
 import { isKnownDevice, readWalkinToken } from "@/lib/walkinDevice";
 import { DEFAULT_PHONE_COUNTRY, normalizePhone } from "@/lib/phone";
+import { FAKE_EMAIL_MESSAGE, isFakeEmail } from "@/lib/fakeEmail";
 import { labelCls, fieldCls, btnPrimary, errorTextCls } from "@/lib/ui";
 
 const WIFI_TOKEN_KEY = "indigo_wifi_token";
@@ -128,6 +129,7 @@ function WifiForm({ onDone }: { onDone: (token: string, wifi: Wifi) => void }) {
     if (!firstName.trim()) return setError("Please enter your first name.");
     if (!normalizePhone(phoneCountry, phone)) return setError("Please enter a valid phone number.");
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Please enter a valid email address.");
+    if (isFakeEmail(email)) return setError(FAKE_EMAIL_MESSAGE.wifi);
     if (!consent) return setError("Please accept the privacy policy to continue.");
 
     setSubmitting(true);

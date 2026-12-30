@@ -1,6 +1,7 @@
 // lib/validators.ts
 import { z } from "zod";
 import { birthdaySchema } from "./birthday";
+import { FAKE_EMAIL_MESSAGE, isFakeEmail } from "./fakeEmail";
 import { venueConfig } from "./venue.config";
 
 // Defence in depth against stored XSS. Output is always escaped (React, escapeHtml in emails,
@@ -21,6 +22,10 @@ export const requiredText = (max: number, label: string) => text(max, label).ref
 
 const emailField = (message: string) => z.string().trim().toLowerCase().max(254, message).email(message);
 
+/** Guest forms only: also refuses made-up addresses. Staff bookings don't (they use emailField). */
+const guestEmailField = (form: keyof typeof FAKE_EMAIL_MESSAGE) =>
+  emailField("Please enter a valid email address").refine((e) => !isFakeEmail(e), FAKE_EMAIL_MESSAGE[form]);
+
 /** E.164, e.g. +2348031234567. The booking form normalises with lib/phone.ts before sending. */
 const e164 = z.string().trim().regex(/^\+[1-9]\d{6,14}$/, "Please enter a valid phone number");
 
@@ -28,7 +33,7 @@ export const guestDetailsSchema = z.object({
   title: text(10, "Title").optional(),
   firstName: requiredText(60, "First name"),
   lastName: requiredText(60, "Last name"),
-  email: emailField("Please enter a valid email address"),
+  email: guestEmailField("booking"),
   phone: e164,
   occasion: text(60, "Occasion").optional(),
   occasionOther: text(60, "Occasion").optional(),
@@ -43,7 +48,7 @@ export const walkInSchema = z.object({
   venue: z.enum(["indigo"]).default("indigo"),
   firstName: requiredText(60, "First name"),
   lastName: requiredText(60, "Last name"),
-  email: emailField("Please enter a valid email address"),
+  email: guestEmailField("walkin"),
   phoneCountry: z.string().length(2, "Please select a country code"),
   phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
   birthday: birthdaySchema.optional(),
@@ -86,7 +91,7 @@ export const staffBookingSchema = z.object({
 // touches the welcome reward. Phone is normalised with lib/phone.ts in the route.
 export const wifiSignupSchema = z.object({
   firstName: requiredText(60, "First name"),
-  email: emailField("Please enter a valid email address"),
+  email: guestEmailField("wifi"),
   phoneCountry: z.string().length(2, "Please select a country code"),
   phone: z.string().trim().min(4, "Please enter a valid phone number").max(25),
   consent: z.literal(true, { message: "Please accept the privacy policy to continue" }),

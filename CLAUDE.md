@@ -76,6 +76,8 @@
 - Free-text fields use `text()`/`requiredText()` in `lib/validators.ts` (max length, no HTML tags).
   Output is still escaped everywhere (React, `escapeHtml` in emails, `lib/csv.ts` in exports).
 - `SESSION_SECRET` is required in production (`lib/auth.ts` refuses all sessions without it).
+- Guest forms (booking, walk-in, Wi-Fi) refuse obviously made-up emails such as example123@gmail.com (`lib/fakeEmail.ts`, checked in
+  the form and in the API); staff bookings don't. Never show a sample email address in a form: guests copied it.
 - Errors to clients are generic; details go to `console.error` only.
 - SEO: share metadata in `app/layout.tsx` (image `public/images/og-share.jpg`, 1200×630),
   `app/robots.ts`, `app/sitemap.ts`. Admin, manage, welcome, unsubscribe are `noindex`.
