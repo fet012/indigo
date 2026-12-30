@@ -39,11 +39,14 @@ export const admin = {
   chip: (active: boolean) =>
     `inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold ${press} ${active ? "border-indigo-500 bg-indigo-500 text-white" : "border-desk-field bg-white text-gray-950 hover:border-indigo-500"}`,
   navItem: (active: boolean) =>
-    `flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold transition-colors duration-150 md:w-full md:gap-3 md:px-4 ${active ? "bg-brass-300 text-night" : "text-plaster hover:bg-night-lift"}`,
+    `flex h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 max-[359px]:gap-1.5 max-[359px]:px-1.5 text-sm font-semibold transition-colors duration-150 md:w-full md:gap-3 md:px-4 ${active ? "bg-brass-300 text-night" : "text-plaster hover:bg-night-lift"}`,
 
   // globals.css draws a lavender focus ring that is too faint on white. Put these on the wrapper.
   ringLight: "[&_*:focus-visible]:ring-indigo-500 [&_*:focus-visible]:ring-offset-white",
   ringDark: "[&_*:focus-visible]:ring-brass-300 [&_*:focus-visible]:ring-offset-night",
+
+  /** On <main>: tabbing backwards on a phone must not leave a control hidden under the sticky tabs. */
+  clearTabs: "[&_*]:scroll-mt-16 md:[&_*]:scroll-mt-0",
 
   /** Placeholder bar while data loads. */
   skeleton: "block rounded bg-desk-line motion-safe:animate-pulse",

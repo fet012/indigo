@@ -91,9 +91,16 @@
   API `POST /api/unsubscribe` (no GET, so link scanners can't unsubscribe). Links use `APP_URL`.
 
 ## Staff dashboard (`/admin`)
-- Original layout (sidebar, white cards, purple accents) but system font (`font-admin`) and
-  high-contrast text; phone / email / reference use `admin.phone|email|ref`. Classes in `lib/adminUi.ts`.
-  No guest-facing display fonts (Cormorant) in the dashboard.
+- Look (Dec 2026 redesign, plan and owner's decisions in `indigo-admin-overhaul-plan.md`): dark `night` sidebar with the white logo, white pages,
+  thin lines instead of cards, no dark mode. System font (`font-admin`) only, never the guest display fonts (Cormorant). The owner rejected a plainer version.
+- Classes in `lib/adminUi.ts`, colours `desk-*` in `tailwind.config.ts`. Solid purple (`admin.btn`) = the one main action in an area, everything else
+  `btnOutline`. Brass = current tab and sign-in button, on dark only. Nothing under 14px, every control 44px tall, status colours always with the word.
+  Phone / email / reference use `admin.phone|email|ref`.
+- Lists use the `stack…` classes: one `<table>` that is a real table from 1280px (`xl`) and stacked blocks below it, with everything visible
+  (dietary notes can be allergies: never hide them on phones). Phones show the three tabs in a dark header, no slide-out menu.
+- Shared parts in `components/admin/`: `Dialog` (every window), `Feedback` (`useFeedback()`: `confirmAction`, `showError`; never use the browser's
+  `confirm()` / `alert()`), `PageHeader`, `StatStrip`, `Notice`, `EmptyState`, `SkeletonRows`.
+- White logos: `public/images/logo-white.svg`, and `logo-white-mark.svg` without "By Fortys" for the phone header.
 - Top search bar (`components/admin/GuestSearch.tsx`): suggestions from 2 letters by name, phone, email, reference or Guest ID
   (accents ignored); rules in `lib/guestSearch.ts`, `GET /api/admin/suggest?q=` → `suggestGuests()`. Picking a guest shows their
   reservations (`GET /api/admin/bookings?guest=`), or the Walk-ins tab if they have none; Enter searches the text (`?q=`).

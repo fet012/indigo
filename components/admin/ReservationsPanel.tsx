@@ -253,11 +253,11 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
         {inSearch ? (
           <button onClick={clearSearch} className={admin.btnOutline}>Clear search</button>
         ) : (
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button onClick={() => setDate(addDays(date, -1))} className={admin.btnIcon} aria-label="Previous day"><Arrow d="M15 19l-7-7 7-7" /></button>
             <button onClick={() => setDate(today)} disabled={date === today} className={`${admin.btnOutline} !px-4`}>Today</button>
             <button onClick={() => setDate(addDays(date, 1))} className={admin.btnIcon} aria-label="Next day"><Arrow d="M9 5l7 7-7 7" /></button>
-            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={`${admin.input} min-w-0 flex-1 cursor-pointer sm:w-40 sm:flex-none`} aria-label="Pick a date" />
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={`${admin.input} min-w-[9rem] flex-1 cursor-pointer sm:w-40 sm:flex-none`} aria-label="Pick a date" />
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -267,7 +267,7 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
             Export data
           </button>
           {!inSearch && (
-            <button onClick={toggleOnline} disabled={!closure || toggling} className={closure?.closed ? admin.btnOutline : admin.btnDanger}>
+            <button onClick={toggleOnline} disabled={!closure} aria-disabled={toggling} className={closure?.closed ? admin.btnOutline : admin.btnDanger}>
               {toggling ? "Saving…" : closure?.closed ? "Reopen online bookings" : "Stop online bookings"}
             </button>
           )}
@@ -293,7 +293,10 @@ export default function ReservationsPanel({ today, initialBookings, onOpenWalkIn
         </Notice>
       )}
 
-      {notice && <Notice key={notice} tone="good" className="mb-6 motion-safe:animate-fade-up">{notice}</Notice>}
+      {/* The region is always on the page: screen readers can miss one that arrives together with its text. */}
+      <div role="status">
+        {notice && <Notice key={notice} tone="good" role="none" className="mb-6 motion-safe:animate-fade-up">{notice}</Notice>}
+      </div>
       {showExport && <ExportDialog onClose={closeExport} />}
       {showNew && <NewReservationDialog defaultDate={date} onClose={closeNew} onCreated={onCreated} />}
 

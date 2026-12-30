@@ -64,7 +64,7 @@ export default function AdminDashboard({
             <p className="mt-4 text-sm font-medium">Service Desk</p>
           </div>
 
-          <nav aria-label="Dashboard" className="flex gap-1 px-2 pb-2 md:flex-col md:px-3 md:pb-0">
+          <nav aria-label="Dashboard" className="flex flex-wrap gap-1 px-2 pb-2 md:flex-col md:flex-nowrap md:px-3 md:pb-0">
             {TABS.map((t) => (
               <button key={t.key} onClick={() => selectView(t.key)} aria-current={view === t.key ? "page" : undefined} className={admin.navItem(view === t.key)}>
                 <Icon d={t.icon} />
@@ -83,7 +83,7 @@ export default function AdminDashboard({
           </div>
         </header>
 
-        <main className={`${admin.ringLight} w-full min-w-0 flex-1`}>
+        <main className={`${admin.ringLight} ${admin.clearTabs} w-full min-w-0 flex-1`}>
           <div className="mx-auto max-w-7xl px-4 pb-16 pt-5 md:px-8 md:pt-8">
             {/* Opened tabs stay mounted so switching tabs keeps their data and filters. */}
             <div hidden={view !== "reservations"} className="motion-safe:animate-fade-in">

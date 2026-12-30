@@ -3,7 +3,8 @@ import { admin } from "@/lib/adminUi";
 
 export default function Notice({ tone, role = "status", className = "", children }: {
   tone: keyof typeof admin.notice;
-  role?: "status" | "alert";
+  /** "none" when the box sits inside a status region that is already on the page. */
+  role?: "status" | "alert" | "none";
   className?: string;
   children: React.ReactNode;
 }) {

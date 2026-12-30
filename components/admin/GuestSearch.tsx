@@ -89,7 +89,11 @@ export default function GuestSearch({ value, onChange, today, loaded, onPick, on
       if (!enough) return;
       e.preventDefault();
       setOpen(true);
-      if (items.length) setActive((a) => (e.key === "ArrowDown" ? (a + 1) % items.length : (a <= 0 ? items.length : a) - 1));
+      if (items.length) {
+        const next = e.key === "ArrowDown" ? (active + 1) % items.length : (active <= 0 ? items.length : active) - 1;
+        setActive(next);
+        document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: "nearest" }); // the list can be taller than a small screen
+      }
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (show && items[active]) return pick(items[active]);
